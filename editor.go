@@ -75,6 +75,7 @@ type Editor struct {
 	ReadOnly bool
 	focused  bool
 	session
+	lineLog lineLog
 }
 
 func New(markdown string) *Editor {
@@ -212,7 +213,7 @@ func (e *Editor) apply(c change, source string) {
 	end := e.doc.start(c.first+len(c.before)) - c.suffix
 	newText := join(c.after)
 	insert := newText[c.prefix : len(newText)-c.suffix]
-	e.doc.install(c.first, len(c.before), c.after)
+	reparsed := e.doc.install(c.first, len(c.before), c.after)
 	prev := e.sel
 	e.sel = c.newSel
 	// Edits can combine formerly separate characters into one grapheme.
@@ -222,6 +223,8 @@ func (e *Editor) apply(c change, source string) {
 		}
 	}
 	e.version++
+	now := max(len(c.after), reparsed-c.first)
+	e.lineEdit(c.first, now-len(c.after)+len(c.before), now)
 	e.reached(c.to)
 	// Preserve the actual edit coordinates even when adjacent text repeats.
 	e.emit(Event{Kind: Changed, Source: source, Start: start, End: end, Insert: insert})

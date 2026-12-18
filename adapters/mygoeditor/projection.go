@@ -82,7 +82,20 @@ func (v *View) shape(width float32) {
 		fx.Headings = false
 	}
 	version := v.Engine.Version()
-	codeChanged := v.layout == nil || v.recode || version != v.version || v.highlightCode != v.writing.highlight || v.detectCode != v.writing.detect || v.highlighter.arrived()
+	edited := version != v.version
+	// The lines an edit changed, when the engine can tell them and nothing
+	// else asks for every row: those rows alone are built again.
+	first, old, now, known := 0, 0, 0, false
+	if edited && v.layout != nil && !composing && !v.mark.active {
+		first, old, now, known = v.Engine.LinesSince(v.version)
+		known = known && first+old <= len(v.layout.rows) && len(v.layout.rows)-old+now == v.Engine.LineCount()
+	}
+	codeChanged := v.layout == nil || v.recode || v.highlightCode != v.writing.highlight || v.detectCode != v.writing.detect || v.highlighter.arrived()
+	// An edit away from code leaves every block and its tokens as they
+	// were.
+	if edited && !codeChanged && (!known || v.touchesCode(first, old, now)) {
+		codeChanged = true
+	}
 	if codeChanged {
 		v.recode = false
 		v.updateCode()
@@ -94,7 +107,8 @@ func (v *View) shape(width float32) {
 	// the heading transition, so the column settles in a single frame.
 	typeChanged := v.typeset != v.typo
 	v.typeset = v.typo
-	rebuild := codeChanged || themeChanged || typeChanged || mark != v.mark
+	rebuild := edited || codeChanged || themeChanged || typeChanged || mark != v.mark
+	splice := known && !codeChanged && !themeChanged && !typeChanged && mark == v.mark
 	resize := v.width != width || typeChanged
 	if !rebuild && !resize && v.head == head && v.settings == fx && (!v.moving || v.lastFrame.Equal(v.now)) {
 		return
@@ -106,7 +120,9 @@ func (v *View) shape(width float32) {
 	if v.layout == nil {
 		v.layout = &sheet{}
 	}
-	if rebuild {
+	if rebuild && splice {
+		v.splice(first, old, now)
+	} else if rebuild {
 		oldRows := v.layout.rows
 		var byID map[uint64]*paragraph
 		if len(oldRows) != v.Engine.LineCount() || composing || v.mark.active {
@@ -145,22 +161,10 @@ func (v *View) shape(width float32) {
 				l.Kind, l.Level, l.Spans = editor.Paragraph, 0, nil
 			}
 
-			old := row.line
-			code := v.tokens[l.ID]
-			if l.Kind != editor.CodeBlock {
-				code = codeLine{}
-			}
-			if themeChanged || typeChanged || code != row.code {
-				row.text = nil
-			}
-			row.code = code
-			if old.Text != l.Text || old.Kind != l.Kind || old.Level != l.Level ||
-				v.mark.active && v.mark.from >= old.Start && v.mark.from <= old.Start+len(old.Text) ||
-				composing && from >= l.Start && from <= l.Start+len(l.Text) {
-				row.text = nil
-				row.markers = nil
-			}
-			row.line = l
+			prev := row.line
+			v.take(row, l, themeChanged || typeChanged,
+				v.mark.active && v.mark.from >= prev.Start && v.mark.from <= prev.Start+len(prev.Text) ||
+					composing && from >= l.Start && from <= l.Start+len(l.Text))
 			v.layout.rows = append(v.layout.rows, row)
 		}
 		if len(oldRows) > len(v.layout.rows) {
@@ -207,6 +211,87 @@ func (v *View) shape(width float32) {
 		start += row.length + len(l.Ending)
 	}
 	v.layout.height = y
+}
+
+// take brings row to line l: its spans, its code tokens, and its shape,
+// dropped when the text, its kind or what it is set in changed.
+func (v *View) take(row *paragraph, l editor.Line, restyled, reshape bool) {
+	prev := row.line
+	code := v.tokens[l.ID]
+	if l.Kind != editor.CodeBlock {
+		code = codeLine{}
+	}
+	if restyled || code != row.code {
+		row.text = nil
+	}
+	row.code = code
+	if reshape || prev.Text != l.Text || prev.Kind != l.Kind || prev.Level != l.Level {
+		row.text = nil
+		row.markers = nil
+	}
+	row.line = l
+}
+
+// header is line i with its spans: the row's own when its text and kind
+// are as they were, parsed again otherwise.
+func (v *View) header(i int, row *paragraph) editor.Line {
+	l := v.Engine.LineHeader(i)
+	if row.line.Text == l.Text && row.line.Kind == l.Kind {
+		l.Spans = row.line.Spans
+		return l
+	}
+	return v.Engine.Line(i)
+}
+
+// splice replaces the old rows at first with rows for the now lines the
+// engine reports changed there; the rest keep their shape and only move.
+func (v *View) splice(first, old, now int) {
+	rows := v.layout.rows
+	gone := rows[first : first+old]
+	fresh := make([]*paragraph, now)
+	for k := range fresh {
+		i := first + k
+		id := v.Engine.LineHeader(i).ID
+		var row *paragraph
+		for j, r := range gone {
+			if r != nil && r.line.ID == id {
+				row, gone[j] = r, nil
+				break
+			}
+		}
+		if row == nil {
+			row = &paragraph{}
+		}
+		v.take(row, v.header(i, row), false, false)
+		fresh[k] = row
+	}
+	// The lines after moved by what the edit added or removed.
+	if tail := rows[first+old:]; len(tail) > 0 {
+		shift := v.Engine.LineHeader(first+now).Start - tail[0].line.Start
+		if shift != 0 {
+			for _, row := range tail {
+				row.line.Start += shift
+			}
+		}
+	}
+	v.layout.rows = slices.Replace(rows, first, first+old, fresh...)
+}
+
+// touchesCode reports an edit whose lines were or are code: the blocks and
+// their tokens are built again.
+func (v *View) touchesCode(first, old, now int) bool {
+	code := func(k editor.Kind) bool { return k == editor.CodeBlock || k == editor.Fence }
+	for _, row := range v.layout.rows[first : first+old] {
+		if code(row.line.Kind) {
+			return true
+		}
+	}
+	for i := first; i < first+now; i++ {
+		if code(v.Engine.LineHeader(i).Kind) {
+			return true
+		}
+	}
+	return false
 }
 
 // look is how a run is set: what shapes it and how it is painted.

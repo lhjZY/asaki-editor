@@ -87,9 +87,12 @@ func (s Span) Reveal(col int) bool {
 	return s.Kind != Link && col > s.From && col < s.To
 }
 
-func (d *document) reparse(first, end int) {
+// reparse parses lines from first, through end and on while fences
+// change, and returns where it stopped.
+func (d *document) reparse(first, end int) int {
 	fenced := first > 0 && d.parsed[first-1].outFence
-	for i := first; i < len(d.lines); i++ {
+	i := first
+	for ; i < len(d.lines); i++ {
 		if i >= end && d.parsed[i].inFence == fenced {
 			break
 		}
@@ -97,6 +100,7 @@ func (d *document) reparse(first, end int) {
 		d.parsed[i] = p
 		fenced = p.outFence
 	}
+	return i
 }
 
 var listMarker = regexp.MustCompile("^([-+*]|[0-9]{1,9}[.)])[ \\t]+")

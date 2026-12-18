@@ -12,8 +12,9 @@ import (
 // Every document has a final line, including after a trailing newline.
 // Raw includes the line ending. Lines are immutable in history.
 type line struct {
-	id  uint64
-	raw string
+	id    uint64
+	raw   string
+	units int // UTF-16 units of raw, set as the line is installed
 }
 
 func (l line) body() string {
@@ -48,21 +49,31 @@ func (d *document) split(s string) []line {
 		n := strings.IndexByte(s, '\n') + 1
 		d.nextID++
 		if n == 0 {
-			return append(lines, line{d.nextID, s})
+			return append(lines, line{id: d.nextID, raw: s})
 		}
-		lines = append(lines, line{d.nextID, s[:n]})
+		lines = append(lines, line{id: d.nextID, raw: s[:n]})
 		s = s[n:]
 	}
 }
 
-func (d *document) install(first, count int, rows []line) {
+// install replaces count lines at first with rows and returns the end of
+// the lines whose text or syntax changed: past the rows when the change
+// opened or closed a fence.
+func (d *document) install(first, count int, rows []line) int {
+	// A line's raw text never changes once installed, so its length in
+	// UTF-16 is counted once; undo and redo install the same lines again.
+	for k := range rows {
+		if rows[k].units == 0 && rows[k].raw != "" {
+			rows[k].units = utf16Length(rows[k].raw)
+		}
+	}
 	if count != len(rows) {
 		d.lines = slices.Replace(d.lines, first, first+count, rows...)
 		d.lengths = make([]lengths, len(d.lines)+1)
 		for i, row := range d.lines {
 			j := i + 1
 			d.lengths[j].bytes += len(row.raw)
-			d.lengths[j].units += utf16Length(row.raw)
+			d.lengths[j].units += row.units
 			if p := j + (j & -j); p < len(d.lengths) {
 				d.lengths[p].bytes += d.lengths[j].bytes
 				d.lengths[p].units += d.lengths[j].units
@@ -74,7 +85,7 @@ func (d *document) install(first, count int, rows []line) {
 			old := d.lines[j-1]
 			d.lines[j-1] = row
 			delta := len(row.raw) - len(old.raw)
-			units := utf16Length(row.raw) - utf16Length(old.raw)
+			units := row.units - old.units
 			for ; j < len(d.lengths); j += j & -j {
 				d.lengths[j].bytes += delta
 				d.lengths[j].units += units
@@ -82,7 +93,7 @@ func (d *document) install(first, count int, rows []line) {
 		}
 	}
 	d.parsed = slices.Replace(d.parsed, first, first+count, make([]syntax, len(rows))...)
-	d.reparse(first, first+len(rows))
+	return d.reparse(first, first+len(rows))
 }
 
 func (d *document) start(row int) int {

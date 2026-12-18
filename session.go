@@ -84,6 +84,7 @@ func (e *Editor) Load(markdown string) {
 	// A save of what was there before confirms nothing about this text:
 	// its version is forgotten, so Saved reports false for it.
 	e.versions = nil
+	e.forgetLines()
 	e.reached(e.newState())
 	e.saved = e.state
 	e.emit(Event{Kind: Changed, Source: "load", Start: 0, End: old, Insert: markdown})
