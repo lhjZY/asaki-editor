@@ -1,0 +1,143 @@
+package mygoeditor
+
+import (
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/lhjZY/asaki-editor"
+)
+
+// Drags extend by the unit of the click that began them: characters,
+// words after a double click, lines after a triple click.
+const (
+	unitChar = iota
+	unitWord
+	unitLine
+)
+
+// Pointer within edgeZone of the top or bottom scrolls the page while
+// dragging, faster the further it goes, up to edgeSpeed.
+const (
+	edgeZone  = 32
+	edgeRate  = 14   // px/s for each px into the zone or past the edge
+	edgeSpeed = 1800 // px/s
+)
+
+func (v *View) unitAt(off int) (int, int) {
+	if v.dragUnit == unitLine {
+		return v.Engine.LineAt(off)
+	}
+	return v.Engine.WordAt(off)
+}
+
+// dragTo extends the selection to the point. Word and line drags keep the
+// whole unit first clicked and grow by whole units in either direction.
+func (v *View) dragTo(p ui.Point, extend bool) {
+	e := v.Engine
+	at, ok := v.hit(p)
+	if !ok {
+		return
+	}
+	off := e.ByteOffset(at)
+	if v.dragUnit == unitChar {
+		anchor := off
+		if extend {
+			anchor = e.Selection().Anchor
+		}
+		e.Select(anchor, off)
+		return
+	}
+	a, b := v.unitAt(off)
+	if a < v.dragOrigin[0] {
+		e.Select(v.dragOrigin[1], a)
+	} else {
+		e.Select(v.dragOrigin[0], max(b, v.dragOrigin[1]))
+	}
+}
+
+// edgeScroll runs once a frame while dragging. It scrolls when the pointer
+// rests near or past the top or bottom and extends the selection to the
+// text now under it. It reports whether another frame is needed.
+func (v *View) edgeScroll(now time.Time) bool {
+	if !v.dragging || v.layout == nil {
+		v.edgeTick = time.Time{}
+		return false
+	}
+	var over float32
+	switch y := v.dragPoint.Y; {
+	case y < edgeZone:
+		over = y - edgeZone
+	case y > v.height-edgeZone:
+		over = y - (v.height - edgeZone)
+	}
+	limit := max(0, v.layout.height+2*v.top-v.height)
+	if over == 0 || over < 0 && v.scroll <= 0 || over > 0 && v.scroll >= limit {
+		v.edgeTick = time.Time{}
+		return false
+	}
+	if !v.edgeTick.IsZero() {
+		dt := min(float32(now.Sub(v.edgeTick).Seconds()), 0.05)
+		speed := max(-edgeSpeed, min(edgeSpeed, over*edgeRate))
+		v.goal = max(0, min(limit, v.scroll+speed*dt))
+		v.wheel.Step(v.goal, now, 0, false)
+		v.scroll = v.goal
+		v.manualScroll = true
+		v.dragTo(v.dragPoint, true)
+	}
+	v.edgeTick = now
+	return true
+}
+
+// secondaryClick places the caret under a right click that falls outside
+// the selection. A click inside keeps the selection for Copy and Cut.
+func (v *View) secondaryClick(x, y float32) {
+	v.closeToolbar()
+	at, ok := v.hit(ui.Point{X: x, Y: y})
+	if !ok {
+		return
+	}
+	r := v.Selection().Range
+	if r.Start != r.End && at >= r.Start && at <= r.End {
+		return
+	}
+	off := v.Engine.ByteOffset(at)
+	v.Engine.Select(off, off)
+}
+
+// contextMenu lists editing commands and the toolbar's formats. Items that
+// cannot apply are disabled rather than hidden, so the menu keeps its shape.
+func (v *View) contextMenu(m *ui.Menu) {
+	e := v.Engine
+	// The menu acts on the text and selection it was opened on, or not at
+	// all: the host may load another document while it shows.
+	at := v.offer()
+	run := func(fn func()) func() {
+		return func() {
+			if !v.holds(at) {
+				return
+			}
+			fn()
+			v.follow = true
+			v.changed()
+		}
+	}
+	selected := e.Selected() != ""
+	m.Item("剪切").Shortcut(ui.Cmd, ui.KeyX).Disabled(!selected || e.ReadOnly).OnClick(run(func() { v.command("cut") }))
+	m.Item("拷贝").Shortcut(ui.Cmd, ui.KeyC).Disabled(!selected).OnClick(run(func() { v.command("copy") }))
+	m.Item("粘贴").Shortcut(ui.Cmd, ui.KeyV).Disabled(e.ReadOnly).OnClick(run(func() { v.command("paste") }))
+	m.Separator()
+	for _, f := range []struct {
+		label string
+		kind  editor.Kind
+		key   ui.Key
+	}{{"粗体", editor.Strong, ui.KeyB}, {"斜体", editor.Emphasis, ui.KeyI}, {"行内代码", editor.InlineCode, 0}} {
+		item := m.Item(f.label).Disabled(!e.CanToggle(f.kind)).OnClick(run(func() { e.Toggle(f.kind) }))
+		if f.key != 0 {
+			item.Shortcut(ui.Cmd, f.key)
+		}
+	}
+	_, linkable := e.LinkDraft()
+	m.Item("链接…").Shortcut(ui.Cmd, ui.KeyK).Disabled(!linkable).OnClick(run(func() { v.editLink() }))
+	m.Separator()
+	m.Item("全选").Shortcut(ui.Cmd, ui.KeyA).OnClick(run(func() { v.command("selectAll") }))
+}

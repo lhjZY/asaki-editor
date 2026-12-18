@@ -1,0 +1,329 @@
+package mygoeditor
+
+import (
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/lhjZY/asaki-editor"
+)
+
+// The view is the element's text input client: the input method's edits
+// go through the bridge, then the view passes events on and paints.
+
+func (v *View) ReplaceText(r *ui.TextInputRange, text string) {
+	v.closeToolbar()
+	v.Client.ReplaceText(r, text)
+	v.follow = true
+	v.changed()
+}
+
+func (v *View) SetMarkedText(r *ui.TextInputRange, text string, selected ui.TextInputRange) {
+	v.closeToolbar()
+	v.Client.SetMarkedText(r, text, selected)
+	v.changed()
+}
+
+func (v *View) UnmarkText() {
+	v.Client.UnmarkText()
+	v.changed()
+}
+
+// ReadOnly and NoInputMethod tell the system how the field takes text.
+func (v *View) ReadOnly() bool      { return v.Engine.ReadOnly }
+func (v *View) NoInputMethod() bool { return false }
+
+// PointerCursor is a hand over links and task boxes, a text cursor
+// elsewhere.
+func (v *View) PointerCursor(x, y float32) style.CursorShape {
+	if _, link, task := v.target(x, y); task || link >= 0 {
+		return style.CursorPointer
+	}
+	return style.CursorText
+}
+
+// Command runs the Edit menu's commands, and reports whether one applies.
+func (v *View) Command(name string, run bool) bool {
+	if !run {
+		switch name {
+		case "copy":
+			return v.Engine.Selected() != ""
+		case "cut":
+			return v.Engine.Selected() != "" && !v.Engine.ReadOnly
+		case "selectAll":
+			return true
+		case "paste", "pasteAndMatchStyle", "undo", "redo", "undoCorrection":
+			return !v.Engine.ReadOnly
+		}
+		return false
+	}
+	v.closeToolbar()
+	ok := v.command(name)
+	v.follow = true
+	v.changed()
+	return ok
+}
+
+func (v *View) closeToolbar() { v.toolbarOpen, v.moreOpen = false, false }
+
+// composing reports an input method composition, whose keys are its own.
+func (v *View) composing() bool {
+	_, ok := v.MarkedRange()
+	return ok
+}
+
+func (v *View) scrollBy(ev ui.ScrollEvent) bool {
+	if v.layout == nil {
+		return false
+	}
+	v.now = v.ctx.Now()
+	v.closeToolbar()
+	v.manualScroll = true
+	direct := ev.Precise || ev.Momentum || !v.effective.Scroll || v.mark.active
+	if direct {
+		v.goal = v.scroll + ev.DY
+	} else {
+		if (v.goal-v.scroll)*ev.DY < 0 {
+			v.goal = v.scroll
+		}
+		v.goal += ev.DY
+	}
+	v.goal = max(0, min(v.goal, v.layout.height+2*v.top-v.height))
+	if direct {
+		v.wheel.Step(v.goal, v.now, 0, false)
+	}
+	v.syncOverlay()
+	v.repaint()
+	return true
+}
+
+// hover follows the pointer over the view for the link preview and the
+// code controls.
+func (v *View) hover(x, y float32) {
+	v.pointerAt, v.pointerIn = ui.Point{X: x, Y: y}, true
+	v.syncOverlay()
+	v.repaint()
+}
+
+func (v *View) pointer(ev ui.PointerEvent) {
+	v.now = v.ctx.Now()
+	if v.composing() {
+		return
+	}
+	if v.pointerEvent(ev) {
+		v.follow = true
+		v.changed()
+	}
+}
+
+func (v *View) pointerEvent(ev ui.PointerEvent) bool {
+	e := v.Engine
+	shift := ev.Mods&ui.Shift != 0
+	switch ev.Kind {
+	case ui.PointerPress, ui.PointerMove:
+		v.vertical = false
+		if ev.Kind == ui.PointerPress {
+			if ev.Button != 0 {
+				return false // the context menu's, see OnMenuPress
+			}
+			v.closeToolbar()
+			if v.specialClick {
+				ev.Clicks = 1
+				v.specialClick = false
+			}
+			v.taskPress, v.linkPress = 0, 0
+			v.prepare(v.width, v.height)
+			i, link, task := v.target(ev.X, ev.Y)
+			if task {
+				v.taskPress = v.layout.rows[i].line.ID
+				return true
+			}
+			if link >= 0 && ev.Mods&ui.Cmd != 0 {
+				v.linkPress = link + 1
+				return true
+			}
+			v.dragHead = e.Selection().Head
+			v.dragging = true
+			v.dragUnit = max(0, min(ev.Clicks, 3)-1)
+			if shift {
+				v.dragUnit = 0
+			}
+		} else if !v.dragging {
+			return false
+		}
+		v.dragPoint = ui.Point{X: ev.X, Y: ev.Y}
+		if ev.Kind == ui.PointerPress && v.dragUnit > 0 {
+			if at, ok := v.hit(v.dragPoint); ok {
+				a, b := v.unitAt(e.ByteOffset(at))
+				v.dragOrigin = [2]int{a, b}
+				e.Select(a, b)
+			}
+		} else {
+			v.dragTo(v.dragPoint, shift || ev.Kind == ui.PointerMove)
+		}
+	case ui.PointerRelease, ui.PointerCancel:
+		canceled := ev.Kind == ui.PointerCancel
+		if v.taskPress != 0 || v.linkPress != 0 {
+			i, link, task := v.target(ev.X, ev.Y)
+			if !canceled && task && v.taskPress == v.layout.rows[i].line.ID {
+				if e.ToggleTask(i) {
+					// Clicking a task while reading must not scroll back to a distant caret.
+					v.lastVersion = e.Version()
+				}
+			}
+			if !canceled && link >= 0 && v.linkPress == link+1 {
+				e.RequestLink(link)
+			}
+			v.specialClick = true
+			v.taskPress, v.linkPress = 0, 0
+			v.changed()
+			return false
+		}
+		if !v.dragging {
+			return false
+		}
+		v.dragging = false
+		v.toolbarOpen = !canceled && v.writing.toolbar && e.Selection().Anchor != e.Selection().Head
+		v.toolbarAt = v.offer()
+		v.changed()
+		return false
+	default:
+		return false
+	}
+	return true
+}
+
+func (v *View) key(ev ui.KeyEvent) bool {
+	if v.OnKey != nil && v.OnKey(ev) {
+		return true
+	}
+	v.now = v.ctx.Now()
+	if v.composing() {
+		return false
+	}
+	if ev.Key == ui.KeyEscape && v.toolbarOpen {
+		if v.moreOpen {
+			v.moreOpen = false
+		} else {
+			v.toolbarOpen = false
+		}
+		v.changed()
+		return true
+	}
+	v.closeToolbar()
+	took := v.keyDown(ev)
+	if took {
+		v.follow = true
+	}
+	v.changed()
+	return took
+}
+
+func (v *View) keyDown(ev ui.KeyEvent) bool {
+	e := v.Engine
+	shift := ev.Mods&ui.Shift != 0
+	if action, extend := textAction(ev.Mods, ev.Key); v.textAction(action, extend) {
+		return true
+	}
+	v.vertical = false
+	if ev.Mods&ui.Cmd != 0 {
+		switch ev.Key {
+		case ui.KeyS:
+			e.RequestSave()
+			return true
+		case ui.KeyEqual:
+			return v.zoom(1)
+		case ui.KeyMinus:
+			return v.zoom(-1)
+		case ui.Key0:
+			return v.zoom(0)
+		case ui.KeyM:
+			if !shift {
+				return false
+			}
+			v.options.Enabled = !v.options.Enabled
+			v.settingsChanged()
+			return true
+		case ui.KeyK:
+			return v.editLink()
+		case ui.KeyB:
+			return e.Toggle(editor.Strong)
+		case ui.KeyI:
+			return e.Toggle(editor.Emphasis)
+		case ui.KeyA:
+			return v.command("selectAll")
+		case ui.KeyC:
+			return v.command("copy")
+		case ui.KeyV:
+			return v.command("paste")
+		case ui.KeyX:
+			return v.command("cut")
+		case ui.KeyZ:
+			if shift {
+				return e.Redo()
+			}
+			return e.Undo()
+		default:
+			return false
+		}
+	}
+	switch ev.Key {
+	case ui.KeyTab:
+		if e.IndentCode(shift) || e.Nest(shift) {
+			return true
+		}
+		// In a list Tab stays in the text even when the item cannot
+		// move, as the first item cannot go in.
+		switch e.LineHeader(e.RowAt(e.Selection().Head)).Kind {
+		case editor.Bullet, editor.Ordered, editor.Task:
+			return true
+		}
+		return false
+	case ui.KeyEnter:
+		e.Enter()
+		return true
+	}
+	return false
+}
+
+// zoom steps the text size as ⌘+, ⌘− and ⌘0 do.
+func (v *View) zoom(step float32) bool {
+	if v.typo.zoom(step) {
+		v.settingsChanged()
+	}
+	return true
+}
+
+// settingsChanged tells the host of a setting the view changed itself.
+func (v *View) settingsChanged() {
+	if v.OnSettingsChange != nil {
+		v.OnSettingsChange(v.Settings())
+	}
+}
+
+func (v *View) command(name string) bool {
+	e := v.Engine
+	switch name {
+	case "selectAll":
+		e.Select(0, e.Len())
+	case "copy", "cut":
+		if e.Selected() == "" {
+			return false
+		}
+		v.ctx.Clipboard().SetText(e.Selected())
+		if name == "cut" {
+			e.Replace("")
+		}
+	case "paste", "pasteAndMatchStyle":
+		if s := v.ctx.Clipboard().Text(); s != "" {
+			e.Paste(s)
+		}
+	case "undo":
+		return e.Undo()
+	case "redo":
+		return e.Redo()
+	case "undoCorrection":
+		return e.UndoCorrection()
+	default:
+		return false
+	}
+	return true
+}

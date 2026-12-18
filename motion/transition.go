@@ -1,0 +1,60 @@
+package motion
+
+import "time"
+
+// Settings belong to the host. Effective never mutates the user's choices.
+type Settings struct {
+	Enabled                                                       bool
+	CaretSlide, CaretBreath, Selection, Markers, Headings, Scroll bool
+}
+
+func DefaultSettings() Settings {
+	return Settings{Enabled: true, CaretSlide: true, CaretBreath: true, Selection: true, Markers: true, Headings: true, Scroll: true}
+}
+
+func (s Settings) Effective(reduced bool) Settings {
+	if reduced || !s.Enabled {
+		return Settings{}
+	}
+	return s
+}
+
+const (
+	MarkerDuration  = 120 * time.Millisecond
+	HeadingDuration = 180 * time.Millisecond
+	ScrollDuration  = 145 * time.Millisecond
+	CaretDuration   = 105 * time.Millisecond
+)
+
+// Transition interpolates a single value with cubic ease-out. The zero
+// value takes its first target immediately, including on a restored view.
+type Transition struct {
+	start        time.Time
+	from, target float32
+	duration     time.Duration
+	ready        bool
+}
+
+func (t *Transition) Step(target float32, now time.Time, duration time.Duration, animate bool) (float32, bool) {
+	if !t.ready || !animate || duration <= 0 {
+		*t = Transition{ready: true, from: target, target: target}
+		return target, false
+	}
+	value := t.target
+	if t.duration > 0 {
+		remaining := 1 - float32(now.Sub(t.start))/float32(t.duration)
+		if remaining <= 0 {
+			t.duration = 0
+		} else {
+			remaining = min(1, remaining)
+			value = t.target + (t.from-t.target)*remaining*remaining*remaining
+		}
+	}
+	if target != t.target {
+		t.from, t.target, t.start, t.duration = value, target, now, duration
+		if value == target {
+			t.duration = 0
+		}
+	}
+	return value, t.duration > 0
+}
