@@ -119,6 +119,11 @@ type View struct {
 	activity                          time.Time
 	lastSelection                     ui.TextInputSelection
 	caret                             motion.Rect
+	// glide moves the page as it follows the caret; the wheel moves it
+	// for the hand. One of them owns the offset at a time. snap has the
+	// next follow land at once, as after a pointer gesture.
+	glide motion.Glide
+	snap  bool
 }
 
 // New makes a view of e with the default settings, in the theme of the
@@ -172,6 +177,7 @@ func (v *View) ScrollOffset() float32 { return v.scroll }
 // reader was; the caret stays where it is. The view keeps the offset
 // within the text once it lays the text out.
 func (v *View) SetScrollOffset(y float32) {
+	v.glide.Cancel()
 	v.goal, v.scroll = max(0, y), max(0, y)
 	v.wheel.Step(v.goal, v.now, 0, false)
 	v.manualScroll, v.follow = true, false
@@ -398,26 +404,67 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 	}
 	// While dragging, the pointer owns scrolling (see edgeScroll); following
 	// the caret would run away with a selection that tracks the pointer.
+	animate := v.effective.Scroll && !v.mark.active
 	if !v.manualScroll && !v.dragging && (changed || v.follow || resized || modeChanged || v.mark.active || v.moving && !v.scrolling) {
 		v.follow = false
-		if center && !v.dragging {
-			v.goal = min(limit, caret.Y)
-			if v.mark.active || resized || !v.effective.Scroll || caret.Y+v.top-v.scroll < 0 || caret.Y+v.top+caret.H-v.scroll > height {
-				v.wheel.Step(v.goal, v.now, 0, false)
-			}
-		} else {
-			if changed || resized || modeChanged || v.mark.active {
-				v.goal = v.scroll
+		target := min(limit, caret.Y)
+		if !center {
+			// From where the page is going: a glide under way keeps its
+			// destination unless the caret needs more.
+			target = v.goal
+			if (changed || resized || modeChanged || v.mark.active) && !v.glide.Moving() {
+				target = v.scroll
 			}
 			margin := min(float32(54), max(0, (height-caret.H)/2))
-			v.goal = max(v.goal, caret.Y+v.top+caret.H+margin-height)
-			v.goal = min(v.goal, caret.Y+v.top-margin, limit)
-			v.wheel.Step(v.goal, v.now, 0, false)
+			target = max(target, caret.Y+v.top+caret.H+margin-height)
+			target = min(target, caret.Y+v.top-margin, limit)
 		}
+		target = max(0, target)
+		v.goal = target
+		// As Incipit's page does, the page glides after the caret, through
+		// an edit that shortens the text too, and hands its speed over from
+		// one key to the next. Moving a line at once while the caret glides
+		// in text coordinates would throw the caret against its travel on
+		// screen. An input method, a resize, a pointer gesture, motion
+		// turned off and a jump of more than a screen still land at once.
+		if !animate || resized || v.snap || abs(target-v.scroll) > height {
+			v.glide.Cancel()
+			v.wheel.Step(target, v.now, 0, false)
+		} else if target != v.scroll || v.glide.Moving() {
+			v.glide.To(v.scroll, target, v.now)
+		}
+		v.snap = false
 	}
-	v.scroll, v.scrolling = v.wheel.Step(v.goal, v.now, motion.ScrollDuration, v.effective.Scroll && !v.mark.active)
+	if v.glide.Moving() {
+		v.scroll, v.scrolling = v.glide.Step(v.scroll, v.now, animate)
+		v.wheel.Step(v.scroll, v.now, 0, false)
+		// A glide back into a text grown shorter starts past its end.
+		v.scroll = max(0, v.scroll)
+		if !v.scrolling {
+			v.scroll = min(v.scroll, limit)
+		}
+		return sel, caret
+	}
+	v.scroll, v.scrolling = v.wheel.Step(v.goal, v.now, motion.ScrollDuration, animate)
 	v.scroll = max(0, min(v.scroll, limit))
 	return sel, caret
+}
+
+func abs(x float32) float32 {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
+// stopGlide hands the offset from a glide under way to the wheel, where
+// the glide stands, as the hand takes over.
+func (v *View) stopGlide() {
+	if v.glide.Moving() {
+		v.glide.Cancel()
+		v.goal = v.scroll
+		v.wheel.Step(v.scroll, v.now, 0, false)
+	}
 }
 
 func (v *View) bounds(r ui.TextInputRange) (ui.Rect, ui.TextInputRange, bool) {

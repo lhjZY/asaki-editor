@@ -78,6 +78,7 @@ func (v *View) edgeScroll(now time.Time) bool {
 	if !v.edgeTick.IsZero() {
 		dt := min(float32(now.Sub(v.edgeTick).Seconds()), 0.05)
 		speed := max(-edgeSpeed, min(edgeSpeed, over*edgeRate))
+		v.stopGlide()
 		v.goal = max(0, min(limit, v.scroll+speed*dt))
 		v.wheel.Step(v.goal, now, 0, false)
 		v.scroll = v.goal

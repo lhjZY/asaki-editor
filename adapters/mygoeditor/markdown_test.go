@@ -93,13 +93,6 @@ func TestEscapeHidesBackslash(t *testing.T) {
 	}
 }
 
-func abs(x float32) float32 {
-	if x < 0 {
-		return -x
-	}
-	return x
-}
-
 // As the caret leaves a format, its markers narrow while they fade: the
 // text after them slides over the transition instead of jumping at its end.
 func TestMarkersNarrowAsTheyFade(t *testing.T) {

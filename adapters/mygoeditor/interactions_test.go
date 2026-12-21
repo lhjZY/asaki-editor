@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/lhjZY/asaki-editor"
+	"github.com/lhjZY/asaki-editor/motion"
 )
 
 func pointAt(t *testing.T, v *testView, offset int) ui.Point {
@@ -202,7 +203,8 @@ func TestTypewriterReading(t *testing.T) {
 		t.Fatal("manual scroll snapped back")
 	}
 	tt.Type("记")
-	tt.Advance(200 * time.Millisecond)
+	// The page glides back to the caret as Incipit's does.
+	tt.Advance(motion.ViewportGlide)
 	tt.Frame()
 	p := pointAt(t, v, v.Engine.Len())
 	if p.Y < 204 || p.Y > 206 {

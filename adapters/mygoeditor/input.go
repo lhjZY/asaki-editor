@@ -76,6 +76,7 @@ func (v *View) scrollBy(ev ui.ScrollEvent) bool {
 	}
 	v.now = v.ctx.Now()
 	v.closeToolbar()
+	v.stopGlide()
 	v.manualScroll = true
 	direct := ev.Precise || ev.Momentum || !v.effective.Scroll || v.mark.active
 	if direct {
@@ -109,7 +110,7 @@ func (v *View) pointer(ev ui.PointerEvent) {
 		return
 	}
 	if v.pointerEvent(ev) {
-		v.follow = true
+		v.follow, v.snap = true, true
 		v.changed()
 	}
 }
