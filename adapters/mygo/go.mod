@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	github.com/egoist/mygo v1.0.0-beta.14
-	github.com/lhjZY/asaki-editor v0.1.0
+	github.com/lhjZY/asaki-editor v0.2.0
 )
 
 require (
