@@ -90,13 +90,22 @@ func TestContextMenu(t *testing.T) {
 	tt.Frame()
 	tt.RightClickAt(at(t, v, len("今天写")))
 	items := tt.Menu()
-	if strings.Join(items, " ") != "剪切 拷贝 粘贴 - 粗体 斜体 行内代码 链接… - 全选" {
+	if strings.Join(items, " ") != "剪切 拷贝 粘贴 - 粗体 斜体 删除线 行内代码 链接… - 全选" {
 		t.Fatal(items)
 	}
 	if err := tt.ChooseMenuItem("粗体"); err != nil {
 		t.Fatal(err)
 	}
 	if v.Engine.Text() != "今天写**计划**" {
+		t.Fatalf("%q", v.Engine.Text())
+	}
+	v.Engine.Undo()
+	tt.Frame()
+	tt.RightClickAt(at(t, v, len("今天写")))
+	if err := tt.ChooseMenuItem("删除线"); err != nil {
+		t.Fatal(err)
+	}
+	if v.Engine.Text() != "今天写~~计划~~" {
 		t.Fatalf("%q", v.Engine.Text())
 	}
 	// A right click outside the selection moves the caret there.

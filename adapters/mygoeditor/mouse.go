@@ -130,7 +130,7 @@ func (v *View) contextMenu(m *ui.Menu) {
 		label string
 		kind  editor.Kind
 		key   ui.Key
-	}{{"粗体", editor.Strong, ui.KeyB}, {"斜体", editor.Emphasis, ui.KeyI}, {"行内代码", editor.InlineCode, 0}} {
+	}{{"粗体", editor.Strong, ui.KeyB}, {"斜体", editor.Emphasis, ui.KeyI}, {"删除线", editor.Strike, 0}, {"行内代码", editor.InlineCode, ui.KeyE}} {
 		item := m.Item(f.label).Disabled(!e.CanToggle(f.kind)).OnClick(run(func() { e.Toggle(f.kind) }))
 		if f.key != 0 {
 			item.Shortcut(ui.Cmd, f.key)

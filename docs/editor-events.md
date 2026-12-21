@@ -79,7 +79,8 @@
 | `Load(markdown)` | 整体换入外部内容，例如磁盘上的文件被改动后重新载入。清空撤销历史，算作已保存，此前任何版本的保存回执都不再被接受（`Saved` 返回 false，不改变保存状态），发出一次来源为 `load` 的 `Changed`，选区按原偏移收回新文本范围内。是否覆盖本地修改由宿主先用 `Modified` 判断 |
 | `ReadOnly` | 拒绝键入、粘贴、格式、撤销与重做；选区、复制和 `Load` 照常可用 |
 | `LinesSince(version)` | 告诉界面某个版本之后哪些行变了：当时的第 `first` 起 `old` 行，现在是第 `first` 起 `now` 行，其余行的标识、文字和语法都不变，范围之后的行整体移动。跨过 `Load` 或落后太多（约 128 至 256 次修改）时 `ok` 为 false，需要重排全部行。见 [lines.go](../lines.go) |
-| `Formats()` | 选区（或光标）所在的行内格式，由外到内，供工具栏显示按下状态 |
+| `Formats()` | 选区（或光标）所在的行内格式，由外到内，供工具栏显示按下状态。删除线报 `Strike` |
+| `Block()` / `CanSetBlock(kind, level)` / `SetBlock(kind, level)` | 选区涉及各行共同的段落样式、能否设置、设置为段落、标题、引用、列表或代码块。规则见[段落样式](markdown-editing.md#段落样式)，实现在 [blocks.go](../blocks.go) |
 | `CanUndo` / `CanRedo` / `CanUndoCorrection` | 宿主据此启用菜单项 |
 | `Notify` | 每个事件入队时调用。界面适配器据此重绘，宿主直接改内核时（例如异步保存完成后调用 `Saved`）也能及时显示并收到事件 |
 

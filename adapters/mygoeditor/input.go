@@ -224,6 +224,13 @@ func (v *View) keyDown(ev ui.KeyEvent) bool {
 		return true
 	}
 	v.vertical = false
+	if kind, level, ok := blockKey(ev.Mods, ev.Key); ok {
+		// The key is the editor's whenever the style can apply, even if
+		// the lines have it already, so ⌥⌘0 never falls through to ⌘0.
+		can := e.CanSetBlock(kind, level)
+		e.SetBlock(kind, level)
+		return can
+	}
 	if ev.Mods&ui.Cmd != 0 {
 		switch ev.Key {
 		case ui.KeyS:
@@ -248,6 +255,8 @@ func (v *View) keyDown(ev ui.KeyEvent) bool {
 			return e.Toggle(editor.Strong)
 		case ui.KeyI:
 			return e.Toggle(editor.Emphasis)
+		case ui.KeyE:
+			return e.Toggle(editor.InlineCode)
 		case ui.KeyA:
 			return v.command("selectAll")
 		case ui.KeyC:
@@ -282,6 +291,29 @@ func (v *View) keyDown(ev ui.KeyEvent) bool {
 		return true
 	}
 	return false
+}
+
+// blockKey reads the block style keys, as Incipit and word processors
+// have them: ⌥⌘0 for a paragraph, ⌥⌘1 to ⌥⌘3 for headings, ⇧⌘8 for a
+// bulleted list and ⇧⌘7 for a numbered one; Ctrl for ⌘ outside macOS.
+func blockKey(mods ui.Modifiers, key ui.Key) (editor.Kind, int, bool) {
+	switch mods {
+	case ui.Cmd | ui.Alt:
+		switch key {
+		case ui.Key0:
+			return editor.Paragraph, 0, true
+		case ui.Key1, ui.Key2, ui.Key3:
+			return editor.Heading, int(key - ui.Key0), true
+		}
+	case ui.Cmd | ui.Shift:
+		switch key {
+		case ui.Key8:
+			return editor.Bullet, 0, true
+		case ui.Key7:
+			return editor.Ordered, 0, true
+		}
+	}
+	return "", 0, false
 }
 
 // zoom steps the text size as ⌘+, ⌘− and ⌘0 do.

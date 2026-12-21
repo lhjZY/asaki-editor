@@ -32,6 +32,7 @@
 | D24 | [书写宽度](markdown-motion.md#书写宽度)采用方案 C。轻量笔记居中，默认标准 720px，可选紧凑 560px、宽松 900px 或全宽 | 今日记录、快速收录等嵌入场景沿用宿主分配的宽度 |
 | D25 | [独立 Go 模块](architecture.md)，纯 Go 内核与动效计算不依赖 MyGo 或 Asaki。首版提供 MyGo 适配器、无窗口示例与独立 Playground | 首版不做其他框架适配器、WebAssembly 或 Swift 桥接 |
 | D26 | 中日文分词原样复制 Incipit 的 [wordseg](../wordseg)（ICU 规则与词典引擎，MIT、Unicode-3.0 与 ICU 许可）。内核通过 `Segmenter` 接入，默认逐字 | 词表约 4 MB，不进 Git，由 `go generate ./wordseg` 下载 ICU 固定版本并校验后生成 |
+| D27 | 支持 GFM 删除线 `~~文字~~`，并提供[段落样式](markdown-editing.md#段落样式)接口与快捷键，行为参照 Incipit。标题、引用、代码块再设一次恢复为段落，列表不切回 | 删除线不进入选中文本工具栏，没有快捷键，从右键菜单和宿主工具栏使用。单个波浪号不算删除线。不做表格和图片 |
 
 ## 待确认
 

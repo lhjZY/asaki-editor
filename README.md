@@ -32,6 +32,7 @@ GOWORK=off CGO_ENABLED=0 go run ./examples/basic
 | ⌘ + 单击链接 | 生成打开请求。演示只记录事件类型和目标类别（网页、邮件、相对路径、其他），不启动浏览器。javascript 等会运行脚本的地址不会发出请求 |
 | 在列表中按 Tab 或 Shift+Tab | 当前项连同子项缩进到上一项之下，或退回上一级，支持多选。有序项取新位置的下一个编号，后续编号随之重排。空的嵌套项回车先退一级，顶层空项回车结束列表 |
 | 列表与引用的排版 | 列表项换行后与正文对齐，不回到项目符号下方。引用整体缩进、使用次要文字颜色，光标进入时引用符号出现在左侧留白，正文不移动 |
+| 段落样式 | ⌥⌘0 设为段落，⌥⌘1 至 ⌥⌘3 设为一至三级标题，⇧⌘8、⇧⌘7 设为无序或有序列表，⌘E 切换行内代码。作用于选区涉及的每一行，同级标题再按一次恢复段落。宿主工具栏另可设引用和代码块，[规则见此](docs/markdown-editing.md#段落样式) |
 | 嵌套格式与转义 | `**粗体中的 *斜体***`、`***粗斜体***` 和含粗体的链接按嵌套显示。`\*` 隐藏反斜杠，光标停在两者之间时显出。标记未配齐时整段保持原样 |
 | 在代码块内按 Tab 或 Shift+Tab | 向右或向左缩进，支持多行。在 `{`、`(`、`[` 后回车多缩进一级 |
 | 悬停代码块 | 起始围栏右侧出现语言菜单和“复制代码”，复制后显示“已复制”。未写语言时，识别结果以暗色斜体显示在围栏后 |
@@ -43,10 +44,10 @@ GOWORK=off CGO_ENABLED=0 go run ./examples/basic
 ### 已实现
 
 - [内核](editor.go)支持原文、字素移动、方向选区、局部编辑历史、撤销自动修正和增量事件。[历史](history.go)把 1 秒内连续的键入或退格合并为一步，移动光标、换类操作和自动修正都会另起一步，最多保留 1000 步。[按词移动与删除](words.go)使用 Unicode 分词。宿主可通过 `Segmenter` 为连续汉字和假名提供词典分词，内核默认逐字处理，不依赖词典。
-- [Markdown](markdown.go)识别六级标题、强调、列表、任务、引用、链接、行内代码和三反引号代码块。行内格式按 CommonMark 的分隔符配对规则解析，支持嵌套与转义；汉字、假名和谚文旁的标点也能闭合强调。[输入](input.go)、[排印判断](typography.go)、[结构命令](structure.go)和[列表层级](lists.go)覆盖成对符号、删除保护、中日韩与西文排印、续行、列表缩进和有序列表重排，规则见[输入辅助](docs/typing.md)。
+- [Markdown](markdown.go)识别六级标题、强调、删除线、列表、任务、引用、链接、行内代码和三反引号代码块。行内格式按 CommonMark 的分隔符配对规则解析，支持嵌套与转义；汉字、假名和谚文旁的标点也能闭合强调。[输入](input.go)、[排印判断](typography.go)、[结构命令](structure.go)和[列表层级](lists.go)覆盖成对符号、删除保护、中日韩与西文排印、续行、列表缩进和有序列表重排，规则见[输入辅助](docs/typing.md)。
 - [MyGo 输入适配器](adapters/mygo/client.go)负责 UTF-16 范围和组字预览。[编辑控件](docs/mygo-control.md)可直接嵌入 MyGo 窗口，支持多个实例、只读、嵌入留白、宿主快捷键和滚动控制，[Playground](examples/playground) 与 [embed 示例](examples/embed) 都只通过它的公开接口使用编辑器。控件使用[按段落缓存的布局](adapters/mygoeditor/layout.go)，绘制、命中测试和输入法定位共享字形坐标。拖选时冻结标记显隐，组字时光标立即就位。离散滚轮使用平滑过渡，精确滚动和系统惯性直接跟手。
 - [排版](adapters/mygoeditor/typography.go)的字体以“西文, 中文”列表交给排版引擎，西文字体缺字时回退到中文字体，再回退到系统字体。[键盘操作](adapters/mygoeditor/keys.go)按 MyGo 的平台键位表解析，上下移动保留起始列。[鼠标](adapters/mygoeditor/mouse.go)负责按词或按行拖选、边缘滚动和右键菜单。Playground 用 [wordseg](wordseg) 分词，它是 Incipit 使用的 ICU 分词规则与中日文词典引擎，原样复制，词表约 4 MB，编入程序后直接读取，无需加载。
-- [设置](settings/settings.go)把排版、动效、写作、输入辅助和 Markdown 五组选项合成一个值，提供默认值、合法性检查、JSON 读取（缺的项取默认值，越界的值收回范围）和[从 Asaki 旧偏好迁移](settings/asaki.go)。[主题](theme/theme.go)按用途命名全部颜色，默认是 Radix 浅色与深色，宿主可从任一套改起；切换主题只重绘，不重新解析原文。内核新增[会话状态](session.go)：每个事件带宿主给的文档标识，`Modified`/`Saved` 判断是否有未保存的修改（撤销回已保存的内容算已保存），`Load` 整体换入外部内容，`ReadOnly` 拒绝一切编辑，`SetFocused` 发出 `FocusChanged`，`Formats` 查询选区所在的行内格式。
+- [设置](settings/settings.go)把排版、动效、写作、输入辅助和 Markdown 五组选项合成一个值，提供默认值、合法性检查、JSON 读取（缺的项取默认值，越界的值收回范围）和[从 Asaki 旧偏好迁移](settings/asaki.go)。[主题](theme/theme.go)按用途命名全部颜色，默认是 Radix 浅色与深色，宿主可从任一套改起；切换主题只重绘，不重新解析原文。内核新增[会话状态](session.go)：每个事件带宿主给的文档标识，`Modified`/`Saved` 判断是否有未保存的修改（撤销回已保存的内容算已保存），`Load` 整体换入外部内容，`ReadOnly` 拒绝一切编辑，`SetFocused` 发出 `FocusChanged`，`Formats` 查询选区所在的行内格式，`Block`/`SetBlock` 查询和设置选区各行的[段落样式](docs/markdown-editing.md#段落样式)。
 - [外部调用示例](examples/basic/main.go)只需根模块。仓库发布前，在另一个 Go 项目的 go.mod 中使用 `require github.com/lhjZY/asaki-editor v0.0.0` 和 `replace github.com/lhjZY/asaki-editor => /实际路径/editor`。验证方式见[实施与验收](docs/verification.md)。
 
 ### 下一步
