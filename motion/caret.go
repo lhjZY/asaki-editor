@@ -66,6 +66,10 @@ func (r *Rect) Step(target [4]float32, now time.Time, omega float32, animate boo
 	return out
 }
 
+// Shift moves the rectangle and where it goes down by dy, keeping its
+// speed, as the text under it moves.
+func (r *Rect) Shift(dy float32) { r.axes[1].Shift(dy) }
+
 // Moving 是还有一条边没到。
 func (r *Rect) Moving() bool {
 	for i := range r.axes {

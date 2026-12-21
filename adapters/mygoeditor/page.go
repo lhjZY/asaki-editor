@@ -120,10 +120,12 @@ type View struct {
 	lastSelection                     ui.TextInputSelection
 	caret                             motion.Rect
 	// glide moves the page as it follows the caret; the wheel moves it
-	// for the hand. One of them owns the offset at a time. snap has the
-	// next follow land at once, as after a pointer gesture.
+	// for the hand. One of them owns the offset at a time.
 	glide motion.Glide
-	snap  bool
+	// glanced is set by a pointer gesture: as in Incipit, where the
+	// pointer reaches is in view, so the page neither reveals nor
+	// recentres the caret until the next edit or keyboard move.
+	glanced bool
 }
 
 // New makes a view of e with the default settings, in the theme of the
@@ -383,7 +385,8 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 	}
 	sel := v.Selection()
 	caret := v.layout.caret(v.visual(sel.Caret()))
-	changed := v.lastVersion != v.version || v.lastMark != v.mark || sel != v.lastSelection
+	edited := v.lastVersion != v.version
+	changed := edited || v.lastMark != v.mark || sel != v.lastSelection
 	if changed {
 		v.lastSelection, v.lastVersion, v.lastMark = sel, v.version, v.mark
 		v.activity = v.now
@@ -394,21 +397,34 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 	modeChanged := center != v.wasTypewriter
 	v.wasTypewriter = center
 	v.top = v.topMargin()
+	// Typewriter mode centres a body line, as Incipit's does, whatever line
+	// the caret is on: room sized by the caret's own line would move the
+	// whole page as the caret passes a heading.
+	line := v.typo.size * v.typo.leading
 	if center {
-		v.top = max(0, (height-caret.H)/2)
+		v.top = max(0, (height-line)/2)
 	}
 	limit := max(0, v.layout.height+2*v.top-height)
 	v.goal = min(limit, max(0, v.goal))
-	if changed || resized || v.follow || modeChanged {
+	// An edit, a keyboard move, a resize or a change of mode ends a glance.
+	// An input method composing after one keeps its line in view and no
+	// more: typewriter mode recentres once the composition commits.
+	if edited || v.follow || resized || modeChanged {
+		v.glanced = false
+	}
+	if !v.glanced && changed || resized || v.follow || modeChanged {
 		v.manualScroll = false
 	}
 	// While dragging, the pointer owns scrolling (see edgeScroll); following
 	// the caret would run away with a selection that tracks the pointer.
 	animate := v.effective.Scroll && !v.mark.active
-	if !v.manualScroll && !v.dragging && (changed || v.follow || resized || modeChanged || v.mark.active || v.moving && !v.scrolling) {
+	if !v.manualScroll && !v.dragging && (!v.glanced && (changed || v.moving && !v.scrolling) || v.follow || resized || modeChanged || v.mark.active) {
 		v.follow = false
-		target := min(limit, caret.Y)
-		if !center {
+		target := min(limit, caret.Y+(caret.H-line)/2)
+		if v.glanced {
+			target = max(v.scroll, caret.Y+v.top+caret.H-height)
+			target = min(target, caret.Y+v.top, limit)
+		} else if !center {
 			// From where the page is going: a glide under way keeps its
 			// destination unless the caret needs more.
 			target = v.goal
@@ -425,15 +441,14 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 		// an edit that shortens the text too, and hands its speed over from
 		// one key to the next. Moving a line at once while the caret glides
 		// in text coordinates would throw the caret against its travel on
-		// screen. An input method, a resize, a pointer gesture, motion
-		// turned off and a jump of more than a screen still land at once.
-		if !animate || resized || v.snap || abs(target-v.scroll) > height {
+		// screen. An input method, a resize, motion turned off and a jump
+		// of more than a screen still land at once.
+		if !animate || resized || abs(target-v.scroll) > height {
 			v.glide.Cancel()
 			v.wheel.Step(target, v.now, 0, false)
 		} else if target != v.scroll || v.glide.Moving() {
 			v.glide.To(v.scroll, target, v.now)
 		}
-		v.snap = false
 	}
 	if v.glide.Moving() {
 		v.scroll, v.scrolling = v.glide.Step(v.scroll, v.now, animate)

@@ -102,6 +102,7 @@ func (v *View) secondaryClick(x, y float32) {
 		return
 	}
 	off := v.Engine.ByteOffset(at)
+	v.glanced = true
 	v.Engine.Select(off, off)
 }
 

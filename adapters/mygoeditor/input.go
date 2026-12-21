@@ -110,7 +110,6 @@ func (v *View) pointer(ev ui.PointerEvent) {
 		return
 	}
 	if v.pointerEvent(ev) {
-		v.follow, v.snap = true, true
 		v.changed()
 	}
 }
@@ -120,6 +119,11 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 	shift := ev.Mods&ui.Shift != 0
 	switch ev.Kind {
 	case ui.PointerPress, ui.PointerMove:
+		// What the pointer does is a glance, as in Incipit: it moves no
+		// view, and a glide under way from typing goes on as it was.
+		if ev.Kind == ui.PointerPress && ev.Button == 0 {
+			v.glanced = true
+		}
 		v.vertical = false
 		if ev.Kind == ui.PointerPress {
 			if ev.Button != 0 {

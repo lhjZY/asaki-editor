@@ -65,6 +65,10 @@ func (s *Spring) Jump(v float32, now time.Time) {
 	s.value, s.velocity, s.target, s.updated = v, 0, v, now
 }
 
+// Shift moves the spring and its target by d, keeping its speed, as the
+// text under it moves.
+func (s *Spring) Shift(d float32) { s.value, s.target = s.value+d, s.target+d }
+
 // Value 是此刻的值。
 func (s *Spring) Value() float32 { return s.value }
 

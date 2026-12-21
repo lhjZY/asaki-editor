@@ -118,6 +118,17 @@ func (s *Selection) fade(visible bool, now time.Time) {
 	s.alpha = 1 - rest*rest*rest
 }
 
+// Shift moves the selection's rows and where they go down by dy, as the
+// text under them moves.
+func (s *Selection) Shift(dy float32) {
+	for i := range s.rows {
+		s.rows[i].Shift(dy)
+	}
+	for i := range s.drawn {
+		s.drawn[i][1] += dy
+	}
+}
+
 // Opacity 是这一帧选区的透明度。
 func (s *Selection) Opacity() float32 { return s.alpha }
 

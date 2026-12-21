@@ -60,3 +60,26 @@ func TestGlideLandsAtOnceWithoutMotion(t *testing.T) {
 		t.Fatal(q, p, moving)
 	}
 }
+
+// Shifting a spring or a glide moves it with the text under it: it goes on
+// at the same speed toward the target moved as far.
+func TestShiftKeepsTheMotion(t *testing.T) {
+	now := time.Unix(10, 0)
+	a, b := NewSpring(0, now), NewSpring(0, now)
+	a.Step(100, now, Frequency(CaretDuration))
+	b.Step(100, now, Frequency(CaretDuration))
+	now = now.Add(32 * time.Millisecond)
+	a.Step(100, now, Frequency(CaretDuration))
+	b.Step(100, now, Frequency(CaretDuration))
+	b.Shift(-30)
+	now = now.Add(16 * time.Millisecond)
+	if x, y := a.Step(100, now, Frequency(CaretDuration)), b.Step(70, now, Frequency(CaretDuration)); abs(x-30-y) > 0.001 {
+		t.Fatal(x, y)
+	}
+	var g Glide
+	g.To(0, 300, now)
+	g.Shift(-30)
+	if g.Target() != 270 {
+		t.Fatal(g.Target())
+	}
+}

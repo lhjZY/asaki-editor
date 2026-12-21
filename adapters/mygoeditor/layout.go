@@ -50,6 +50,10 @@ type paragraph struct {
 	// after it x1, so list text hangs past its marker and quotes indent.
 	x0, x1, firstBottom float32
 	prefix              int // visible UTF-16 units of the list or quote prefix
+	// room is the height the line takes in the column: its own, or more
+	// while the room a shorter wrap left closes.
+	room           motion.Spring
+	roomed, sizing bool // sizing: a heading's size is on its way
 }
 
 // rune converts a UTF-16 offset in the paragraph to its rune; unit the

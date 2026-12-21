@@ -174,6 +174,23 @@ func (v *View) shape(width float32) {
 	v.version, v.head, v.mark, v.settings, v.lastFrame = version, head, mark, fx, v.now
 	v.moving = false
 	v.gaps = v.gaps[:0]
+	// The caret's line keeps its place on screen while lines above it
+	// change height with no edit, as a line the caret left hides its
+	// markers and wraps one row shorter (anchor). With the caret's line
+	// out of view, the first line in view keeps its place instead.
+	var anchor *paragraph
+	var anchorTop float32
+	if rows := v.layout.rows; !rebuild && !resize && len(rows) > 0 {
+		i := sort.Search(len(rows), func(i int) bool { return rows[i].line.Start > head }) - 1
+		anchor = rows[max(0, i)]
+		if from, to := v.scroll-v.top, v.scroll-v.top+v.height; anchor.top+anchor.height < from || anchor.top > to {
+			anchor = rows[min(len(rows)-1, sort.Search(len(rows), func(i int) bool { return rows[i].top+rows[i].height >= from }))]
+		}
+		anchorTop = anchor.top
+	}
+	// A line of unchanged text that wraps shorter closes the room it
+	// leaves rather than pulling what follows up a row in one frame.
+	settle := fx.Markers && !resize && !typeChanged
 	var y float32
 	var start, removed int
 	for i, row := range v.layout.rows {
@@ -199,7 +216,15 @@ func (v *View) shape(width float32) {
 			y += row.above(v.typo)
 		}
 		row.start, row.top = start, y
-		y += row.height
+		// A whole row lost closes; a heading's last fraction of a step does not.
+		closing := row.room.Moving() || row.height < row.room.Value()-1
+		if !settle || !row.roomed || row.sizing || !closing || row.height >= row.room.Value() {
+			row.room, row.roomed = motion.NewSpring(row.height, v.now), true
+		} else {
+			row.room.Step(row.height, v.now, motion.Frequency(motion.ReflowDuration))
+			v.moving = v.moving || row.room.Moving()
+		}
+		y += max(row.height, row.room.Value())
 		base := start + removed
 		for _, g := range row.gaps {
 			g.before = removed
@@ -211,6 +236,20 @@ func (v *View) shape(width float32) {
 		start += row.length + len(l.Ending)
 	}
 	v.layout.height = y
+	if anchor != nil && anchor.top != anchorTop {
+		v.anchor(anchor.top - anchorTop)
+	}
+}
+
+// anchor moves the page, and what glides over it, by d with the text under
+// the caret, so that line stays where it is on screen.
+func (v *View) anchor(d float32) {
+	v.scroll += d
+	v.goal += d
+	v.wheel.Shift(d)
+	v.glide.Shift(d)
+	v.caret.Shift(d)
+	v.highlight.Shift(d)
 }
 
 // take brings row to line l: its spans, its code tokens, and its shape,
@@ -228,6 +267,8 @@ func (v *View) take(row *paragraph, l editor.Line, restyled, reshape bool) {
 	if reshape || prev.Text != l.Text || prev.Kind != l.Kind || prev.Level != l.Level {
 		row.text = nil
 		row.markers = nil
+		// An edited line takes its new height at once.
+		row.roomed = false
 	}
 	row.line = l
 }
@@ -349,6 +390,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 	target := t.headingSize(level)
 	previous := row.size
 	row.size, row.moving = row.heading.Step(target, now, motion.HeadingDuration, fx.Headings && !jump)
+	row.sizing = row.moving
 	reshape := row.text == nil || row.width != wrap || previous != row.size
 	family := t.prose()
 	base := look{}

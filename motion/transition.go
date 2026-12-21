@@ -24,6 +24,10 @@ const (
 	HeadingDuration = 180 * time.Millisecond
 	ScrollDuration  = 145 * time.Millisecond
 	CaretDuration   = 105 * time.Millisecond
+	// ReflowDuration is about how long a line that loses a row of wrapping,
+	// as its markers hide, takes to close the room it leaves: Incipit's
+	// layout settle (components.MotionPanel).
+	ReflowDuration = 280 * time.Millisecond
 )
 
 // Transition interpolates a single value with cubic ease-out. The zero
@@ -34,6 +38,10 @@ type Transition struct {
 	duration     time.Duration
 	ready        bool
 }
+
+// Shift moves the transition's start and target by d, as the value it
+// eases is measured from something that moved.
+func (t *Transition) Shift(d float32) { t.from, t.target = t.from+d, t.target+d }
 
 func (t *Transition) Step(target float32, now time.Time, duration time.Duration, animate bool) (float32, bool) {
 	if !t.ready || !animate || duration <= 0 {

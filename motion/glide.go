@@ -85,6 +85,10 @@ func (g *Glide) Step(current float32, now time.Time, animate bool) (float32, boo
 	return position, moving
 }
 
+// Shift moves the glide's way by d, as the page under it moves, so it
+// lands as far from what it was going to.
+func (g *Glide) Shift(d float32) { g.to += d }
+
 // Target is where the glide lands.
 func (g *Glide) Target() float32 { return g.to }
 
