@@ -302,6 +302,7 @@ type look struct {
 	letterSpacing         float32
 	ink                   style.Color
 	background, underline bool
+	strike                bool
 	// An inline object, the task box, takes this room.
 	objectWidth, objectHeight, objectDescent float32
 }
@@ -389,7 +390,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 			spans = append(spans, k.span(t))
 			text.WriteString(t)
 			n := utf8.RuneCountInString(t)
-			row.runs = append(row.runs, run{start: runes, end: runes + n, ink: k.ink, background: k.background, underline: k.underline})
+			row.runs = append(row.runs, run{start: runes, end: runes + n, ink: k.ink, background: k.background, underline: k.underline, strike: k.strike})
 			runes += n
 			row.length += count
 		}
@@ -601,6 +602,10 @@ func styled(k look, kind editor.Kind, th *theme.Theme, t typography) look {
 	case editor.InlineCode:
 		k.family = t.mono()
 		k.background = true
+	case editor.Strike:
+		// As Incipit sets it: a line through muted text.
+		k.strike = true
+		k.ink = color(th.Secondary)
 	}
 	return k
 }

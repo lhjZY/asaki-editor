@@ -23,7 +23,9 @@ const (
 	Strong     Kind = "strong"
 	Emphasis   Kind = "emphasis"
 	InlineCode Kind = "inlineCode"
-	Link       Kind = "link"
+	// Strike is GFM strikethrough, ~~text~~. A single tilde stays literal.
+	Strike Kind = "strike"
+	Link   Kind = "link"
 	// Escape is a backslash before ASCII punctuation: the punctuation
 	// shows as written and the backslash hides like a marker.
 	Escape Kind = "escape"
@@ -161,7 +163,8 @@ func inline(text string, start int) []Span {
 	return spans
 }
 
-// delimiter is a run of * or _ that may open or close emphasis.
+// delimiter is a run of * or _ that may open or close emphasis, or of
+// exactly two ~ that may open or close a strikethrough.
 type delimiter struct {
 	at, n, size int // where the unused part starts, its length, the run's length
 	c           byte
@@ -208,6 +211,14 @@ func inlineIn(text string, from, to int, spans []Span) []Span {
 			runs = append(runs, delimiter{i, n, n, c, open, close, true})
 			i += n
 			continue
+		case c == '~':
+			n := run(text, i, to)
+			if n == 2 {
+				open, close := flanking(text, i, i+n, from, to)
+				runs = append(runs, delimiter{i, n, n, c, open, close, true})
+			}
+			i += n
+			continue
 		}
 		i++
 	}
@@ -235,7 +246,8 @@ func emphasis(runs []delimiter, spans []Span) []Span {
 				}
 				// The rule of three: a run that both opens and closes pairs
 				// only when the lengths do not add to a multiple of three.
-				if (opener.close || closer.open) && (opener.size+closer.size)%3 == 0 && (opener.size%3 != 0 || closer.size%3 != 0) {
+				// Tildes always come in twos and skip it.
+				if closer.c != '~' && (opener.close || closer.open) && (opener.size+closer.size)%3 == 0 && (opener.size%3 != 0 || closer.size%3 != 0) {
 					continue
 				}
 				break
@@ -245,7 +257,9 @@ func emphasis(runs []delimiter, spans []Span) []Span {
 			}
 			opener := &runs[o]
 			use, kind := 1, Emphasis
-			if opener.n >= 2 && closer.n >= 2 {
+			if closer.c == '~' {
+				use, kind = 2, Strike
+			} else if opener.n >= 2 && closer.n >= 2 {
 				use, kind = 2, Strong
 			}
 			opener.n -= use
@@ -361,6 +375,8 @@ func (e *Editor) formatEdit(kind Kind) (formatEdit, bool) {
 		delim = "*"
 	case InlineCode:
 		delim = "`"
+	case Strike:
+		delim = "~~"
 	default:
 		return formatEdit{}, false
 	}

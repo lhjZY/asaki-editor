@@ -125,7 +125,7 @@ func (e *Editor) Formats() []Kind {
 	var out []Kind
 	for _, s := range e.doc.parsed[i].spans {
 		switch s.Kind {
-		case Strong, Emphasis, InlineCode, Link:
+		case Strong, Emphasis, InlineCode, Strike, Link:
 			if x >= s.Content && y <= s.End {
 				out = append(out, s.Kind)
 			}

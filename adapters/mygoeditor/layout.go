@@ -29,6 +29,7 @@ type run struct {
 	ink        style.Color // zero: the text colour
 	background bool        // inline code's surface
 	underline  bool
+	strike     bool
 }
 
 type paragraph struct {
@@ -143,12 +144,12 @@ func (row *paragraph) draw(p *ui.Painter, x, y float32, ink, surface style.Color
 			return ink, false
 		})
 		for _, r := range row.runs {
-			if r.underline {
+			if r.underline || r.strike {
 				c := ink
 				if r.ink != (style.Color{}) {
 					c = r.ink
 				}
-				p.Decorate(row.text, x, y, r.start, r.end, c, true, false)
+				p.Decorate(row.text, x, y, r.start, r.end, c, r.underline, r.strike)
 			}
 		}
 	}

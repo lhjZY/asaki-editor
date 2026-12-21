@@ -76,7 +76,7 @@ type Theme struct {
 
 	Background Color `json:"background"`
 	Text       Color `json:"text"`
-	Secondary  Color `json:"secondary"` // markers, quotes, H6, language hints
+	Secondary  Color `json:"secondary"` // markers, quotes, H6, struck text, language hints
 
 	Caret       Color `json:"caret"`     // also the composition underline
 	Selection   Color `json:"selection"` // drawn over text, so not opaque
