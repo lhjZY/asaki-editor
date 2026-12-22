@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,6 +29,7 @@ type album struct {
 	free   bool // reads need not wait
 	asked  chan string
 	answer chan struct{}
+	reads  atomic.Int32 // begun
 }
 
 func pngOf(w, h int, c pixels.Color) []byte {
@@ -55,6 +57,7 @@ func imagePage(t *testing.T, text string, a *album, w, h float32) (*testView, *u
 			return s[0], s[1], ok
 		},
 		Read: func(address string) (Picture, error) {
+			a.reads.Add(1)
 			a.asked <- address
 			if !a.free {
 				<-a.answer
@@ -82,7 +85,8 @@ func (a *album) arrive(t *testing.T, v *testView, tt *ui.Tester, n int) {
 		}
 	}
 	c := &v.pictures
-	for deadline := time.Now().Add(10 * time.Second); ; runtime.Gosched() {
+	deadline := time.Now().Add(10 * time.Second)
+	for ; ; runtime.Gosched() {
 		c.mu.Lock()
 		done := len(c.done)
 		c.mu.Unlock()
@@ -93,7 +97,19 @@ func (a *album) arrive(t *testing.T, v *testView, tt *ui.Tester, n int) {
 			t.Fatal("no picture came")
 		}
 	}
-	tt.Frame()
+	// A read is done a moment before it asks for the frame that shows it.
+	for tt.Frame(); ; tt.Frame() {
+		c.mu.Lock()
+		left := len(c.done)
+		c.mu.Unlock()
+		if left == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no picture shown")
+		}
+		runtime.Gosched()
+	}
 }
 
 func imageRow(t *testing.T, v *testView, n int) *paragraph {
@@ -205,17 +221,13 @@ func TestImagesSharedAndBounded(t *testing.T) {
 		text.WriteString("![](" + address + ")\n")
 	}
 	v, tt := imagePage(t, text.String(), a, 900, 700)
-	reads := 0
+	reads := 0 // the first may be done within the page's first frame
 	drain := func() {
-		for {
-			busy := v.pictures.reading
-			if busy == 0 {
-				return
-			}
-			a.arrive(t, v, tt, busy)
-			reads += busy
+		for v.pictures.reading > 0 {
+			a.arrive(t, v, tt, v.pictures.reading)
 			tt.Frame()
 		}
+		reads = int(a.reads.Load())
 	}
 	drain()
 	if reads != 1+1 && reads != 1 { // p0, p0, p0 and perhaps the next
