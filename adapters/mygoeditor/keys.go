@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/lhjZY/asaki-editor"
 )
 
 // macOS picks the key bindings of its text fields.
@@ -304,6 +305,13 @@ func (v *View) moveVertically(down bool, extra float32, extend bool) {
 		return
 	}
 	at := e.ByteOffset(v.logical(v.layout.indexAt(ui.Point{X: v.goalX, Y: y})))
+	// Within a picture's row the only step is to its other side.
+	if l := e.LineHeader(e.RowAt(e.Selection().Head)); l.Kind == editor.ImageLine && at >= l.Start && at <= l.Start+len(l.Text) {
+		at = l.Start
+		if down {
+			at += len(l.Text)
+		}
+	}
 	e.Select(v.anchorFor(at, extend), at)
 }
 

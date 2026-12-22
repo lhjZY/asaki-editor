@@ -52,7 +52,16 @@ type paragraph struct {
 	prefix              int // visible UTF-16 units of the list or quote prefix
 	// room is the height the line takes in the column: its own, or more
 	// while the room a shorter wrap left closes.
-	room           motion.Spring
+	room motion.Spring
+	// A picture's row: the picture, its box in the row, and its
+	// description once painted.
+	picture editor.Image
+	image   ui.Rect
+	alt     *ui.TextLayout
+	altText string
+	// provisional marks the row an input method composes on beside a
+	// picture, which is no line of the text yet.
+	provisional    bool
 	roomed, sizing bool // sizing: a heading's size is on its way
 }
 
@@ -81,16 +90,30 @@ func (row *paragraph) dx(y float32) float32 {
 }
 
 func (row *paragraph) caretAt(i int) ui.Rect {
+	if row.line.Kind == editor.ImageLine {
+		return row.caretBeside(i)
+	}
 	x, y, h := row.text.Caret(row.rune(i))
 	return ui.Rect{X: x + row.dx(y+h/2), Y: y, H: h}
 }
 
 func (row *paragraph) indexAt(p ui.Point) int {
+	if row.line.Kind == editor.ImageLine {
+		// Beside the picture is after it, but for the room above.
+		b := row.image
+		if p.Y < b.Y || p.Y < b.Y+b.H/2 && p.X < b.X+b.W {
+			return 0
+		}
+		return 1
+	}
 	p.X -= row.dx(p.Y)
 	return row.unit(row.text.IndexAt(p.X, p.Y))
 }
 
 func (row *paragraph) rects(r ui.TextInputRange) []ui.Rect {
+	if row.line.Kind == editor.ImageLine {
+		return nil // a ring shows it selected
+	}
 	var rects []ui.Rect
 	for _, b := range row.text.Selection(row.rune(r.Start), row.rune(r.End)) {
 		rects = append(rects, ui.Rect{X: b.X + row.dx(b.Y+b.H/2), Y: b.Y, W: b.W, H: b.H})
@@ -118,6 +141,9 @@ type textLine struct {
 
 // lines are the layout's visual lines.
 func (row *paragraph) lines() []textLine {
+	if row.line.Kind == editor.ImageLine {
+		return []textLine{{height: row.height, end: 1}}
+	}
 	out := make([]textLine, len(row.text.Lines))
 	for i, l := range row.text.Lines {
 		out[i] = textLine{l.Y, l.Height, l.Baseline, l.Ascent, l.Descent, l.Start, l.End}
@@ -167,7 +193,16 @@ func (row *paragraph) draw(p *ui.Painter, x, y float32, ink, surface style.Color
 }
 
 func (s *sheet) rowAt(index int) int {
-	return max(0, sort.Search(len(s.rows), func(i int) bool { return s.rows[i].start > index })-1)
+	i := max(0, sort.Search(len(s.rows), func(i int) bool { return s.rows[i].start > index })-1)
+	if i > 0 && s.rows[i].start == index && s.rows[i-1].provisional {
+		i-- // the end of what is being composed, not the picture below
+	}
+	return i
+}
+
+// rowUnder is the row at y.
+func (s *sheet) rowUnder(y float32) int {
+	return max(0, sort.Search(len(s.rows), func(i int) bool { return s.rows[i].top > y })-1)
 }
 
 func (s *sheet) caret(index int) ui.Rect {
@@ -193,6 +228,12 @@ const (
 func (s *sheet) caretShape(index int, body float32) ui.Rect {
 	row := s.rows[s.rowAt(index)]
 	r := row.caretAt(min(row.length, max(0, index-row.start)))
+	if row.line.Kind == editor.ImageLine {
+		// Beside a picture the caret lies across it, in the middle of the
+		// room above or below, where a line typed there opens.
+		return ui.Rect{X: r.X, Y: row.top + r.Y + (r.H-caretWidth)/2, W: max(row.image.W, 2*body), H: caretWidth}
+	}
+	r.W = caretWidth
 	scale := float32(1)
 	if row.size > 0 && body > 0 {
 		scale = row.size / body
@@ -210,8 +251,7 @@ func (s *sheet) caretShape(index int, body float32) ui.Rect {
 }
 
 func (s *sheet) indexAt(p ui.Point) int {
-	i := sort.Search(len(s.rows), func(i int) bool { return s.rows[i].top > p.Y }) - 1
-	row := s.rows[max(0, i)]
+	row := s.rows[s.rowUnder(p.Y)]
 	p.Y -= row.top
 	return row.start + min(row.length, row.indexAt(p))
 }
@@ -237,6 +277,9 @@ func (s *sheet) selectionRects(r ui.TextInputRange, top, bottom float32) []ui.Re
 		}
 		if r.End > row.start+row.length && i+1 < len(s.rows) {
 			// A selected line ending needs a visible target even on empty lines.
+			if row.line.Kind == editor.ImageLine {
+				continue
+			}
 			box := row.caretAt(row.length)
 			box.Y += row.top
 			box.W = 5

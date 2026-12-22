@@ -34,6 +34,9 @@ func (v *View) NoInputMethod() bool { return false }
 // PointerCursor is a hand over links and task boxes, a text cursor
 // elsewhere.
 func (v *View) PointerCursor(x, y float32) style.CursorShape {
+	if v.imageAt(x, y) != nil {
+		return style.CursorDefault
+	}
 	if _, link, task := v.target(x, y); task || link >= 0 {
 		return style.CursorPointer
 	}
@@ -150,6 +153,13 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 			v.dragUnit = max(0, min(ev.Clicks, 3)-1)
 			if shift {
 				v.dragUnit = 0
+			} else if row := v.imageAt(ev.X, ev.Y); row != nil {
+				// A click selects the picture, and a drag goes on from it.
+				v.dragUnit = unitObject
+				v.dragPoint = ui.Point{X: ev.X, Y: ev.Y}
+				v.dragOrigin = [2]int{row.line.Start, row.line.Start + len(row.line.Text)}
+				e.Select(v.dragOrigin[0], v.dragOrigin[1])
+				return true
 			}
 		} else if !v.dragging {
 			return false
@@ -186,7 +196,7 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 			return false
 		}
 		v.dragging = false
-		v.toolbarOpen = !canceled && v.writing.toolbar && e.Selection().Anchor != e.Selection().Head
+		v.toolbarOpen = !canceled && v.writing.toolbar && e.Selection().Anchor != e.Selection().Head && !v.imageSelected()
 		v.toolbarAt = v.offer()
 		v.changed()
 		return false
@@ -350,6 +360,9 @@ func (v *View) command(name string) bool {
 			e.Replace("")
 		}
 	case "paste", "pasteAndMatchStyle":
+		if name == "paste" && v.pasteImages() {
+			return true
+		}
 		if s := v.ctx.Clipboard().Text(); s != "" {
 			e.Paste(s)
 		}

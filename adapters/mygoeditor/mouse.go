@@ -13,6 +13,7 @@ const (
 	unitChar = iota
 	unitWord
 	unitLine
+	unitObject // a picture: text by characters, pictures whole
 )
 
 // Pointer within edgeZone of the top or bottom scrolls the page while
@@ -26,6 +27,9 @@ const (
 func (v *View) unitAt(off int) (int, int) {
 	if v.dragUnit == unitLine {
 		return v.Engine.LineAt(off)
+	}
+	if v.dragUnit == unitObject && v.Engine.LineHeader(v.Engine.RowAt(off)).Kind != editor.ImageLine {
+		return off, off
 	}
 	return v.Engine.WordAt(off)
 }
@@ -101,8 +105,12 @@ func (v *View) secondaryClick(x, y float32) {
 	if r.Start != r.End && at >= r.Start && at <= r.End {
 		return
 	}
-	off := v.Engine.ByteOffset(at)
 	v.glanced = true
+	if row := v.imageAt(x, y); row != nil {
+		v.Engine.Select(row.line.Start, row.line.Start+len(row.line.Text))
+		return
+	}
+	off := v.Engine.ByteOffset(at)
 	v.Engine.Select(off, off)
 }
 

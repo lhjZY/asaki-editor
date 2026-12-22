@@ -56,6 +56,11 @@ type View struct {
 	// OnSettingsChange receives the settings when the view changes them
 	// itself, as ⌘+ does, for the host to store.
 	OnSettingsChange func(settings.Settings)
+	// OnImages receives the pictures the user pastes or drops, while
+	// SetImages has pictures on. The host stores them, off the main thread
+	// if it likes, and then calls InsertImages with the input's place. Set
+	// it before View builds: without it, files dropped are the window's.
+	OnImages func(ImageInput)
 	// Embedded sets the text with small margins at the width it is given,
 	// for an editor inside another page rather than filling a window.
 	Embedded bool
@@ -78,12 +83,20 @@ type View struct {
 	th                     theme.Theme  // the one in use
 	blocks                 map[uint64]*codeBlock
 	highlighter            highlighter
-	copied                 uint64 // the fence whose code was just copied
-	copiedAt               time.Time
-	tokens                 map[uint64]codeLine
-	taskPress              uint64
-	toolbarOpen, moreOpen  bool
-	toolbarAt              offer // the text the toolbar opened over
+	pictures               pictures
+	waiting                []waitingImages // until a composition ends
+	draft                  uint64          // the engine's Draft as last laid out
+	// steady has the next layout keep the line in view where it is, after
+	// an edit that is not the user's.
+	steady                bool
+	dropping              bool // files are over the view, at dropPoint
+	dropPoint             ui.Point
+	copied                uint64 // the fence whose code was just copied
+	copiedAt              time.Time
+	tokens                map[uint64]codeLine
+	taskPress             uint64
+	toolbarOpen, moreOpen bool
+	toolbarAt             offer // the text the toolbar opened over
 	// mount counts mounts and unmounts. What a mount posts or schedules
 	// runs only while that mount lasts.
 	mount uint64
@@ -248,6 +261,14 @@ func (v *View) View() ui.Element {
 			}
 		})
 	})
+	v.Engine.SetImages(v.pictures.source != nil)
+	v.pictures.start(func() {
+		c.Post(func() {
+			if v.mount == at {
+				v.repaint()
+			}
+		})
+	})
 	ui.OnCleanup(v.unmount)
 	// What the host did while the view was away reaches it now; a mount
 	// with nothing to tell tells nothing.
@@ -281,6 +302,12 @@ func (v *View) View() ui.Element {
 			}).
 			ContextMenu(v.contextMenu).
 			Draw(v.paint)
+		if v.OnImages != nil {
+			v.el.OnFileDrop(v.dropFiles).OnFileDragMove(v.dropMove).OnFileDragOver(func(over bool) {
+				v.dropping = over && v.takesImages()
+				v.repaint()
+			})
+		}
 		v.el.AutoFocus()
 		v.overlays()
 	})
@@ -301,7 +328,14 @@ func (v *View) unmount() {
 	v.mount++
 	v.Engine.Notify = nil
 	v.highlighter.stop()
+	v.pictures.stop()
+	v.dropping = false
 	v.Cancel()
+	// Pictures that waited for the composition go in now.
+	for _, w := range v.waiting {
+		v.Engine.InsertImagesAt(w.at, w.images...)
+	}
+	v.waiting = nil
 	v.hasFocus, v.dragging, v.notified = false, false, false
 	v.closeToolbar()
 	v.updateFocus()
@@ -352,6 +386,7 @@ func (v *View) deliver(events []editor.Event) {
 	}
 	v.syncOverlay()
 	v.repaint()
+	v.flushImages()
 }
 
 // focus follows the keyboard focus into and out of the view.
@@ -538,12 +573,14 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 	if v.edgeScroll(now) {
 		p.AnimationFrame()
 	}
+	v.pictures.collect(now)
 	selection, _ := v.prepare(box.W, box.H)
 	if v.scrolling || v.moving {
 		p.AnimationFrame()
 	}
 	x, y := box.X+v.left, box.Y+v.top-v.scroll
 	top, bottom := v.scroll-v.top, v.scroll-v.top+box.H
+	v.wantPictures(top, bottom)
 	p.Clip(box, 0, func() {
 		rowsOnPage := v.layout.rows
 		first := sort.Search(len(rowsOnPage), func(i int) bool { return rowsOnPage[i].top+rowsOnPage[i].height >= top })
@@ -628,6 +665,10 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 					p.Border(r, color(th.TaskBorder), 0.5, 4)
 				}
 			}
+			if row.line.Kind == editor.ImageLine {
+				row.paintImage(v, p, x, y+row.top, r.Start <= row.start && r.End > row.start)
+				continue
+			}
 			row.draw(p, x, y+row.top, ink, color(th.InlineBackground))
 			if hint := v.languageHint(row); hint != nil {
 				// A detected language reads after the opening fence, in
@@ -639,6 +680,10 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		if composing {
 			paintRange(marked, true, style.Color{})
 		}
+		if v.dropping {
+			_, at := v.dropSpot()
+			p.Fill(ui.Rect{X: x, Y: y + at - 1, W: box.W - 2*v.left, H: 2}, accent, 1)
+		}
 		// As Incipit: the caret glides wherever it goes, however far, unless
 		// motion is off. It follows the selection's head while unfocused
 		// too, so focus coming back finds it where it is, and it shows at
@@ -647,8 +692,8 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 			v.activity = now
 		}
 		shape := v.layout.caretShape(v.visual(selection.Caret()), v.typo.size)
-		rect := v.caret.Step([4]float32{shape.X, shape.Y, caretWidth, shape.H}, now, motion.Frequency(motion.CaretDuration), v.effective.CaretSlide)
-		if !v.focused || v.Engine.ReadOnly {
+		rect := v.caret.Step([4]float32{shape.X, shape.Y, shape.W, shape.H}, now, motion.Frequency(motion.CaretDuration), v.effective.CaretSlide)
+		if !v.focused || v.Engine.ReadOnly || v.dropping || v.imageSelected() {
 			return
 		}
 		if v.caret.Moving() {

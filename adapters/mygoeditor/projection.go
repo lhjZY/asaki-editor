@@ -109,8 +109,15 @@ func (v *View) shape(width float32) {
 	v.typeset = v.typo
 	rebuild := edited || codeChanged || themeChanged || typeChanged || mark != v.mark
 	splice := known && !codeChanged && !themeChanged && !typeChanged && mark == v.mark
+	// A line written by hand turned into a picture as the caret left it.
+	drafted := v.draft != v.Engine.Draft()
+	v.draft = v.Engine.Draft()
+	if drafted {
+		rebuild, splice = true, false
+	}
 	resize := v.width != width || typeChanged
-	if !rebuild && !resize && v.head == head && v.settings == fx && (!v.moving || v.lastFrame.Equal(v.now)) {
+	restale := len(v.pictures.stale) > 0
+	if !rebuild && !resize && !restale && v.head == head && v.settings == fx && (!v.moving || v.lastFrame.Equal(v.now)) {
 		return
 	}
 	v.left = v.typo.margin(width, v.Embedded)
@@ -120,6 +127,28 @@ func (v *View) shape(width float32) {
 	if v.layout == nil {
 		v.layout = &sheet{}
 	}
+	// The caret's line keeps its place on screen while lines above it
+	// change height with no edit, as a line the caret left hides its
+	// markers and wraps one row shorter (anchor), or an edit of the host's
+	// puts a picture above. With the caret's line out of view, the first
+	// line in view keeps its place instead.
+	var anchor *paragraph
+	var anchorTop float32
+	if rows := v.layout.rows; (!rebuild || drafted && !edited || v.steady) && !resize && len(rows) > 0 {
+		at := head
+		if edited {
+			at = v.head // the rows are still where the last layout had them
+		} else if drafted {
+			at = v.Engine.Selection().Head // the line just clicked, in a press too
+		}
+		i := sort.Search(len(rows), func(i int) bool { return rows[i].line.Start > at }) - 1
+		anchor = rows[max(0, i)]
+		if from, to := v.scroll-v.top, v.scroll-v.top+v.height; anchor.top+anchor.height < from || anchor.top > to {
+			anchor = rows[min(len(rows)-1, sort.Search(len(rows), func(i int) bool { return rows[i].top+rows[i].height >= from }))]
+		}
+		anchorTop = anchor.top
+	}
+	v.steady = false
 	if rebuild && splice {
 		v.splice(first, old, now)
 	} else if rebuild {
@@ -131,7 +160,18 @@ func (v *View) shape(width float32) {
 				byID[row.line.ID] = row
 			}
 		}
-		v.layout.rows = oldRows[:0]
+		rows := make([]*paragraph, 0, v.Engine.LineCount())
+		rowOf := func(id uint64) *paragraph {
+			if row := byID[id]; row != nil {
+				return row
+			}
+			return &paragraph{}
+		}
+		push := func(row *paragraph, l editor.Line, reshape, provisional bool) {
+			v.take(row, l, themeChanged || typeChanged, reshape)
+			row.provisional = provisional
+			rows = append(rows, row)
+		}
 		for i := 0; i < v.Engine.LineCount(); i++ {
 			l := v.Engine.LineHeader(i)
 			var row *paragraph
@@ -150,6 +190,23 @@ func (v *View) shape(width float32) {
 			}
 			// A multi-line replacement forms a single temporary paragraph.
 			// Keep the surrounding paragraphs and never parse the IME preview.
+			if composing && l.Kind == editor.ImageLine {
+				end := l.Start + len(l.Text)
+				switch {
+				case from == end:
+					// Composed after the picture: on the line it will take.
+					above := l
+					above.Ending = ""
+					push(row, above, false, false)
+					l = editor.Line{ID: ^l.ID, Start: end, Ending: l.Ending, Kind: editor.Paragraph}
+					row = rowOf(l.ID)
+				case from == l.Start && to == from:
+					push(rowOf(^l.ID), editor.Line{ID: ^l.ID, Start: from, Kind: editor.Paragraph}, true, true)
+				case from == l.Start && to == end:
+					l.Kind, l.Spans = editor.Paragraph, nil
+				}
+			}
+			var below *editor.Line
 			if composing && from >= l.Start && from <= l.Start+len(l.Text) && to > l.Start+len(l.Text) {
 				end := l
 				for i+1 < v.Engine.LineCount() && to > end.Start+len(end.Text) {
@@ -159,35 +216,25 @@ func (v *View) shape(width float32) {
 				l.Text = v.Engine.Text()[l.Start : end.Start+len(end.Text)]
 				l.Ending = end.Ending
 				l.Kind, l.Level, l.Spans = editor.Paragraph, 0, nil
+				if end.Kind == editor.ImageLine && to == end.Start {
+					// Up to a picture, which stays.
+					l.Text, l.Ending = v.Engine.Text()[l.Start:to], ""
+					below = &end
+				}
 			}
 
 			prev := row.line
-			v.take(row, l, themeChanged || typeChanged,
-				v.mark.active && v.mark.from >= prev.Start && v.mark.from <= prev.Start+len(prev.Text) ||
-					composing && from >= l.Start && from <= l.Start+len(l.Text))
-			v.layout.rows = append(v.layout.rows, row)
+			push(row, l, v.mark.active && v.mark.from >= prev.Start && v.mark.from <= prev.Start+len(prev.Text) ||
+				composing && from >= l.Start && from <= l.Start+len(l.Text), below != nil)
+			if below != nil {
+				push(rowOf(below.ID), *below, false, false)
+			}
 		}
-		if len(oldRows) > len(v.layout.rows) {
-			clear(oldRows[len(v.layout.rows):])
-		}
+		v.layout.rows = rows
 	}
 	v.version, v.head, v.mark, v.settings, v.lastFrame = version, head, mark, fx, v.now
 	v.moving = false
 	v.gaps = v.gaps[:0]
-	// The caret's line keeps its place on screen while lines above it
-	// change height with no edit, as a line the caret left hides its
-	// markers and wraps one row shorter (anchor). With the caret's line
-	// out of view, the first line in view keeps its place instead.
-	var anchor *paragraph
-	var anchorTop float32
-	if rows := v.layout.rows; !rebuild && !resize && len(rows) > 0 {
-		i := sort.Search(len(rows), func(i int) bool { return rows[i].line.Start > head }) - 1
-		anchor = rows[max(0, i)]
-		if from, to := v.scroll-v.top, v.scroll-v.top+v.height; anchor.top+anchor.height < from || anchor.top > to {
-			anchor = rows[min(len(rows)-1, sort.Search(len(rows), func(i int) bool { return rows[i].top+rows[i].height >= from }))]
-		}
-		anchorTop = anchor.top
-	}
 	// A line of unchanged text that wraps shorter closes the room it
 	// leaves rather than pulling what follows up a row in one frame.
 	settle := fx.Markers && !resize && !typeChanged
@@ -207,9 +254,16 @@ func (v *View) shape(width float32) {
 				}
 			}
 		}
+		if restale && l.Kind == editor.ImageLine && v.pictures.stale[row.picture.Address] {
+			row.text = nil
+		}
 		if row.text == nil || resize || row.moving || !slices.Equal(row.reveal, reveal) || row.active != active {
 			row.reveal, row.active = reveal, active
-			row.shape(wrap, v.now, fx, mark, &v.th, v.typo, typeChanged)
+			if l.Kind == editor.ImageLine {
+				v.shapeImage(row, wrap)
+			} else {
+				row.shape(wrap, v.now, fx, mark, &v.th, v.typo, typeChanged)
+			}
 		}
 		v.moving = v.moving || row.moving
 		if i > 0 {
@@ -235,6 +289,7 @@ func (v *View) shape(width float32) {
 		}
 		start += row.length + len(l.Ending)
 	}
+	v.pictures.stale = nil
 	v.layout.height = y
 	if anchor != nil && anchor.top != anchorTop {
 		v.anchor(anchor.top - anchorTop)
