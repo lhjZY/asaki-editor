@@ -305,6 +305,19 @@ GOWORK=off go test -run 'LongNoteBudget|SplicedRows' -v .
 
 仍随长度增长的部分：打开和改变宽度会排版全部段落，50,000 行打开约 88 ms，排版结果常驻内存，约每万行 10 MB；移动插入点时，确定各行位置的一遍扫描在 50,000 行时约 0.3 ms。真实窗口中的输入到上屏延迟和滚动帧时未测。
 
+## 按键提示
+
+规则见 [D33](markdown-editing.md#按键提示)。2026-12-22 在 macOS arm64 验证。内核用例在 [scopes_test.go](../scopes_test.go)，控件用例在 [guides_test.go](../adapters/mygoeditor/guides_test.go)。
+
+- [x] 各种符号、格式、链接和围栏的跳出与返回，不应跳出的位置，开关关闭后的结果。
+- [x] 段落、标题、引用、代码块、嵌套列表和跨行选区的逐级全选。
+- [x] 每个提示所指的位置或范围，与随后按键的实际结果一致。
+- [x] 键盘的先后顺序：跳出先于缩进，代码内仍为缩进。右键菜单的全选直接选中全文。
+- [x] 提示的出现位置、淡入、滑动、到达后消失、减弱动态效果，组字、失焦和只读时不显示，两组键帽互不遮挡。
+- [x] 用测试器渲染浅色与深色的八种场景并逐张查看，`EDITOR_GUIDES=目录 GOWORK=off go test -run GuidesPreview .` 在 Playground 目录可复现。
+- [ ] 在 macOS 真实窗口中试用键盘与编辑菜单。
+- [ ] 在 Windows 上查看 Tab、Shift 和 Ctrl 键帽。
+
 ## 图片
 
 规则见 [D30](markdown-editing.md#图片)。内核用例在 [images_test.go](../images_test.go)，控件用例在[控件的 images_test.go](../adapters/mygoeditor/images_test.go)，读图由测试控制何时完成，不使用等待时间。

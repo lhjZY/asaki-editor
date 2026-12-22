@@ -60,7 +60,10 @@ func TestTaskCheckbox(t *testing.T) {
 	if v.Engine.Selection().Head != target || v.Engine.Text() != source {
 		t.Fatal(v.Engine.Selection(), v.Engine.Text())
 	}
-	tt.Command("selectAll")
+	// First the item, then its list, then all there is.
+	for range 3 {
+		tt.Command("selectAll")
+	}
 	tt.Command("copy")
 	if tt.Clipboard() != source {
 		t.Fatal(tt.Clipboard())

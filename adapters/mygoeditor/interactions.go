@@ -341,12 +341,17 @@ func (v *View) toolbar(th theme.Theme) {
 		})
 		ui.Show(func() bool { return o.Get().more }, func() {
 			ui.Row().Style(s.Width(s.Fill)).Children(func() {
-				for _, c := range []struct{ name, command string }{{"复制", "copy"}, {"剪切", "cut"}, {"全选", "selectAll"}} {
+				for _, c := range []struct{ name, command string }{{"复制", "copy"}, {"剪切", "cut"}} {
 					button(c.name, always, func() {
 						v.command(c.command)
 						v.closeToolbar()
 					})
 				}
+				// Picked by name it is all the text, whatever ⌘A would take.
+				button("全选", always, func() {
+					e.Select(0, e.Len())
+					v.closeToolbar()
+				})
 			})
 		})
 	})

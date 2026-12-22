@@ -24,6 +24,7 @@ const (
 	HeadingDuration = 180 * time.Millisecond
 	ScrollDuration  = 145 * time.Millisecond
 	CaretDuration   = 105 * time.Millisecond
+	GuideDuration   = 200 * time.Millisecond
 	// ReflowDuration is about how long a line that loses a row of wrapping,
 	// as its markers hide, takes to close the room it leaves: Incipit's
 	// layout settle (components.MotionPanel).

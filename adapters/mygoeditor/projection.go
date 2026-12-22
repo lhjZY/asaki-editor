@@ -306,6 +306,7 @@ func (v *View) anchor(d float32) {
 	v.glide.Shift(d)
 	v.caret.Shift(d)
 	v.highlight.Shift(d)
+	v.shiftGuides(d)
 }
 
 // take brings row to line l: its spans, its code tokens, and its shape,

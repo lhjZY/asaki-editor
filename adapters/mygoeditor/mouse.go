@@ -149,5 +149,5 @@ func (v *View) contextMenu(m *ui.Menu) {
 	_, linkable := e.LinkDraft()
 	m.Item("链接…").Shortcut(ui.Cmd, ui.KeyK).Disabled(!linkable).OnClick(run(func() { v.editLink() }))
 	m.Separator()
-	m.Item("全选").Shortcut(ui.Cmd, ui.KeyA).OnClick(run(func() { v.command("selectAll") }))
+	m.Item("全选").Shortcut(ui.Cmd, ui.KeyA).OnClick(run(func() { v.Engine.Select(0, v.Engine.Len()) }))
 }

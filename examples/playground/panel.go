@@ -201,6 +201,7 @@ func (p *playground) switches() {
 		{"自动识别语言", func(c *settings.Settings) *bool { return &c.Markdown.DetectLanguage }, func(c settings.Settings) bool { return c.Markdown.Highlight }},
 		{"打字机模式", func(c *settings.Settings) *bool { return &c.Writing.Typewriter }, nil},
 		{"视觉反馈", func(c *settings.Settings) *bool { return &c.Writing.Feedback }, nil},
+		{"按键提示", func(c *settings.Settings) *bool { return &c.Writing.Guides }, nil},
 	} {
 		p.switchRow(t, false)
 	}
@@ -238,6 +239,8 @@ func (p *playground) switches() {
 			p.switchRow(item, true)
 		}
 	}
+	p.switchRow(toggle{"Tab 跳出符号与格式", ty(func(x *settings.Typing) *bool { return &x.Keys.Leave }), nil}, false)
+	p.switchRow(toggle{"逐级全选", ty(func(x *settings.Typing) *bool { return &x.Keys.GrowSelection }), nil}, false)
 	p.switchRow(toggle{"有序列表自动编号", func(c *settings.Settings) *bool { return &c.Markdown.Renumber }, nil}, false)
 }
 

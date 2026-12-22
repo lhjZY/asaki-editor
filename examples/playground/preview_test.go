@@ -150,6 +150,7 @@ func TestImagePreview(t *testing.T) {
 		v := newPlayground(text)
 		tt := ui.NewTester(v.view, 820, 980)
 		tt.SetDark(dark)
+		tt.SetScale(2)
 		tt.Frame()
 		capture := func(name string) {
 			t.Helper()
@@ -200,4 +201,55 @@ func pointAt(t *testing.T, v *playground, offset int) ui.Point {
 		t.Fatalf("offset %d outside viewport", offset)
 	}
 	return ui.Point{X: rect.X, Y: rect.Y + rect.H/2}
+}
+
+// TestGuidesPreview writes the key hints as they stand, light and dark, to
+// the empty directory the caller supplies.
+func TestGuidesPreview(t *testing.T) {
+	dir := os.Getenv("EDITOR_GUIDES")
+	if dir == "" {
+		t.Skip("set EDITOR_GUIDES to write PNGs")
+	}
+	const list = "今天要做的事\n- 早上\n  - 读一篇文章\n  - 写下感想\n- 晚上"
+	const note = "# 第一天\n今天写（一点**计划**）再出门。\n\n- 带上相机\n- 记得充电\n\n明天见。"
+	for name, scene := range map[string]struct {
+		text, from, to string
+		width          float32
+	}{
+		"nest":    {list, "写下感想", "", 760},
+		"narrow":  {list, "写下感想", "", 360},
+		"leave":   {note, "计划", "", 760},
+		"return":  {note, "**计划**", "", 760},
+		"select":  {note, "带上相机", "带上相机", 860},
+		"heading": {note, "第一", "第一", 520},
+		"tight":   {note, "带上", "带上", 360},
+		"fence":   {"代码\n```go\nfunc main() {}\n```\n完", "```go", "", 760},
+	} {
+		for _, dark := range []bool{false, true} {
+			v := newPlayground(scene.text)
+			tt := ui.NewTester(v.view, scene.width, 360)
+			tt.SetDark(dark)
+			tt.SetScale(2)
+			tt.Frame()
+			from := strings.Index(scene.text, scene.from)
+			to := from + len(scene.from)
+			if scene.to == "" {
+				from = to
+			}
+			v.Engine.Select(from, to)
+			for range 40 {
+				tt.Advance(16 * time.Millisecond)
+				tt.Frame()
+			}
+			f, err := os.Create(filepath.Join(dir, fmt.Sprintf("%s-%v.png", name, map[bool]string{false: "light", true: "dark"}[dark])))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = png.Encode(f, tt.Image())
+			f.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 }

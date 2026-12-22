@@ -14,7 +14,7 @@ import (
 )
 
 type writingSettings struct {
-	toolbar, highlight, detect, typewriter, feedback bool
+	toolbar, highlight, detect, typewriter, feedback, guides bool
 }
 
 // flash marks text an automatic correction just changed. Indices are
@@ -71,6 +71,7 @@ type View struct {
 	writing                writingSettings
 	typo                   typography
 	flash                  flash
+	guides                 guides
 	dragUnit               int
 	dragOrigin             [2]int // the unit a word or line drag began on
 	dragPoint              ui.Point
@@ -728,6 +729,10 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		shape := v.layout.caretShape(v.visual(selection.Caret()), v.typo.size)
 		rect := v.caret.Step([4]float32{shape.X, shape.Y, shape.W, shape.H}, now, motion.Frequency(motion.CaretDuration), v.effective.CaretSlide && !v.resettled)
 		v.resettled = false
+		if v.stepGuides(v.writing.guides && v.focused && !composing && !v.dragging && !v.dropping) {
+			p.AnimationFrame()
+		}
+		v.paintGuides(p, box, x, y)
 		if !v.focused || v.Engine.ReadOnly || v.dropping || v.imageSelected() {
 			return
 		}

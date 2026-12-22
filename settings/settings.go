@@ -83,20 +83,30 @@ type Motion struct {
 }
 
 // Writing holds the switches beside motion: typewriter mode, visual
-// feedback for automatic corrections and the selection toolbar (D22).
+// feedback for automatic corrections, the selection toolbar (D22) and the
+// key hints (D33).
 type Writing struct {
 	Typewriter bool `json:"typewriter"`
 	Feedback   bool `json:"feedback"`
 	Toolbar    bool `json:"toolbar"`
+	Guides     bool `json:"guides"`
 }
 
 // Typing is D10–D12: four groups, each with a switch of its own over its
-// items. Turning a group off keeps its items' values for when it is back.
+// items, and what the keys do. Turning a group off keeps its items' values
+// for when it is back.
 type Typing struct {
 	Pairs    Pairs    `json:"pairs"`
 	Deletion Deletion `json:"deletion"`
 	CJK      CJK      `json:"cjk"`
 	Western  Western  `json:"western"`
+	Keys     Keys     `json:"keys"`
+}
+
+// Keys is D33: what Tab and select-all do by where the caret is.
+type Keys struct {
+	Leave         bool `json:"leave"`         // Tab leaves a pair, format or link; Shift+Tab returns
+	GrowSelection bool `json:"growSelection"` // select-all takes one scope at a time
 }
 
 type Pairs struct {
@@ -139,12 +149,13 @@ func Default() Settings {
 	return Settings{
 		Typography: Typography{Size: DefaultSize, LineHeight: DefaultLineHeight, Width: Standard},
 		Motion:     Motion{m.Enabled, m.CaretSlide, m.CaretBreath, m.Selection, m.Markers, m.Headings, m.Scroll},
-		Writing:    Writing{Feedback: true, Toolbar: true},
+		Writing:    Writing{Feedback: true, Toolbar: true, Guides: true},
 		Typing: Typing{
 			Pairs:    Pairs{r.Pairs, r.Brackets, r.QuotePairs, r.SkipCloser, r.DeletePair},
 			Deletion: Deletion{r.DeletionProtection, r.ProtectEmptyPair},
 			CJK:      CJK{r.CJK, r.FullWidth, r.Spacing},
 			Western:  Western{r.Western, r.Symbols, r.Punctuation, r.Quotes},
+			Keys:     Keys{r.Leave, r.GrowSelection},
 		},
 		Markdown: Markdown{Highlight: true, DetectLanguage: true, Renumber: r.Renumber},
 	}
@@ -159,6 +170,7 @@ func (s Settings) Rules() editor.Rules {
 		Pairs: t.Pairs.Enabled, Brackets: t.Pairs.Brackets, QuotePairs: t.Pairs.Quotes, SkipCloser: t.Pairs.SkipCloser, DeletePair: t.Pairs.DeletePair,
 		DeletionProtection: t.Deletion.Enabled, ProtectEmptyPair: t.Deletion.EmptyPair,
 		Renumber: s.Markdown.Renumber,
+		Leave:    t.Keys.Leave, GrowSelection: t.Keys.GrowSelection,
 	}
 }
 
@@ -170,6 +182,7 @@ func (s Settings) WithRules(r editor.Rules) Settings {
 		Deletion: Deletion{r.DeletionProtection, r.ProtectEmptyPair},
 		CJK:      CJK{r.CJK, r.FullWidth, r.Spacing},
 		Western:  Western{r.Western, r.Symbols, r.Punctuation, r.Quotes},
+		Keys:     Keys{r.Leave, r.GrowSelection},
 	}
 	s.Markdown.Renumber = r.Renumber
 	return s

@@ -317,7 +317,13 @@ func (v *View) keyDown(ev ui.KeyEvent) bool {
 	}
 	switch ev.Key {
 	case ui.KeyTab:
-		if e.IndentCode(shift) || e.Nest(shift) {
+		// Tab goes out of what the caret stands in before it moves the item,
+		// and Shift+Tab back into what it just left.
+		over := e.Leave
+		if shift {
+			over = e.Return
+		}
+		if e.IndentCode(shift) || over() || e.Nest(shift) {
 			return true
 		}
 		// In a list Tab stays in the text even when the item cannot
@@ -376,7 +382,7 @@ func (v *View) command(name string) bool {
 	e := v.Engine
 	switch name {
 	case "selectAll":
-		e.Select(0, e.Len())
+		e.SelectScope()
 	case "copy", "cut":
 		if e.Selected() == "" {
 			return false
