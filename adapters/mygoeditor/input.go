@@ -31,9 +31,12 @@ func (v *View) UnmarkText() {
 func (v *View) ReadOnly() bool      { return v.Engine.ReadOnly }
 func (v *View) NoInputMethod() bool { return false }
 
-// PointerCursor is a hand over links and task boxes, a text cursor
-// elsewhere.
+// PointerCursor is a hand over links and task boxes, arrows over a
+// picture's grip, a text cursor elsewhere.
 func (v *View) PointerCursor(x, y float32) style.CursorShape {
+	if v.resizing != nil || v.gripAt(x, y) != nil {
+		return style.CursorResizeEW
+	}
 	if v.imageAt(x, y) != nil {
 		return style.CursorDefault
 	}
@@ -120,6 +123,17 @@ func (v *View) pointer(ev ui.PointerEvent) {
 func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 	e := v.Engine
 	shift := ev.Mods&ui.Shift != 0
+	if v.resizing != nil {
+		switch ev.Kind {
+		case ui.PointerMove:
+			v.pointerAt = ui.Point{X: ev.X, Y: ev.Y}
+			v.resizeTo(ev.X)
+		case ui.PointerRelease, ui.PointerCancel:
+			v.endResize(ev.Kind == ui.PointerRelease)
+			return true
+		}
+		return false
+	}
 	switch ev.Kind {
 	case ui.PointerPress, ui.PointerMove:
 		// What the pointer does is a glance, as in Incipit: it moves no
@@ -139,6 +153,10 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 			}
 			v.taskPress, v.linkPress = 0, 0
 			v.prepare(v.width, v.height)
+			if row := v.gripAt(ev.X, ev.Y); row != nil {
+				v.startResize(row, ev.X)
+				return true
+			}
 			i, link, task := v.target(ev.X, ev.Y)
 			if task {
 				v.taskPress = v.layout.rows[i].line.ID
@@ -213,6 +231,11 @@ func (v *View) key(ev ui.KeyEvent) bool {
 	v.now = v.ctx.Now()
 	if v.composing() {
 		return false
+	}
+	if ev.Key == ui.KeyEscape && v.resizing != nil {
+		v.endResize(false)
+		v.changed()
+		return true
 	}
 	if ev.Key == ui.KeyEscape && v.toolbarOpen {
 		if v.moreOpen {

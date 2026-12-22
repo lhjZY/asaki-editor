@@ -2,6 +2,7 @@ package editor
 
 import (
 	"math/rand"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -46,11 +47,27 @@ func TestImageLines(t *testing.T) {
 		want Image
 		ok   bool
 	}{
-		{pic, Image{"猫", "media/cat.png"}, true},
-		{"  " + pic + " \t", Image{"猫", "media/cat.png"}, true},
-		{"![](asaki-image://01J)", Image{"", "asaki-image://01J"}, true},
-		{"![a [b] c](x_(1).png)", Image{"a [b] c", "x_(1).png"}, true},
-		{`![a \] b](x)`, Image{"a ] b", "x"}, true},
+		{pic, Image{Alt: "猫", Address: "media/cat.png"}, true},
+		{"  " + pic + " \t", Image{Alt: "猫", Address: "media/cat.png"}, true},
+		{"![](asaki-image://01J)", Image{Address: "asaki-image://01J"}, true},
+		{"![a [b] c](x_(1).png)", Image{Alt: "a [b] c", Address: "x_(1).png"}, true},
+		{`![a \] b](x)`, Image{Alt: "a ] b", Address: "x"}, true},
+		{"![猫|360](a)", Image{"猫", "a", 360}, true},
+		{"![|360](a)", Image{"", "a", 360}, true},
+		{"![猫|360x240](a)", Image{"猫", "a", 360}, true},
+		{"![a|b|360](a)", Image{"a|b", "a", 360}, true},
+		{`![a\\|360](a)`, Image{`a\`, "a", 360}, true},
+		{`![a\|360](a)`, Image{"a|360", "a", 0}, true},
+		{"![360](a)", Image{"360", "a", 0}, true},
+		{"![a|](a)", Image{"a|", "a", 0}, true},
+		{"![a|0](a)", Image{"a|0", "a", 0}, true},
+		{"![a|036](a)", Image{"a|036", "a", 0}, true},
+		{"![a|-36](a)", Image{"a|-36", "a", 0}, true},
+		{"![a|36%](a)", Image{"a|36%", "a", 0}, true},
+		{"![a|36 ](a)", Image{"a|36 ", "a", 0}, true},
+		{"![a|36x](a)", Image{"a|36x", "a", 0}, true},
+		{"![a|100000](a)", Image{"a|100000", "a", 0}, true},
+		{"![a|99999999999999999999](a)", Image{"a|99999999999999999999", "a", 0}, true},
 		{"看" + pic, Image{}, false},
 		{pic + "。", Image{}, false},
 		{pic + pic, Image{}, false},
@@ -82,20 +99,112 @@ func TestImageLines(t *testing.T) {
 }
 
 func TestImageMarkdownReadsBack(t *testing.T) {
-	for _, img := range []Image{{"", "a"}, {"截图 [1]\n二", "m/1.png"}, {`a\`, "x"}, {`\[`, "x"}, {"](", "x(1)"}} {
+	for _, img := range []Image{
+		{Address: "a"}, {"截图 [1]\n二", "m/1.png", 0}, {`a\`, "x", 0}, {`\[`, "x", 0}, {"](", "x(1)", 0},
+		{"", "a", 1}, {"猫", "a", 360}, {"猫", "a", 99999}, {`a\`, "a", 360}, {"a|b", "a", 0}, {"a|b", "a", 360},
+		{"a|200", "a", 0}, {"a|200", "a", 360}, {"|200", "a", 0}, {`a\|200`, "a", 0}, {"a|200x100", "a", 0}, {"a|200 ", "a", 0},
+	} {
 		if !img.Valid() {
 			t.Fatal(img)
 		}
 		got, ok := withImages(img.Markdown()).Line(0).Image()
-		want := Image{strings.Join(strings.Fields(img.Alt), " "), img.Address}
+		want := Image{strings.Join(strings.Fields(img.Alt), " "), img.Address, img.Width}
 		if !ok || got != want {
 			t.Errorf("%q: %+v %v", img.Markdown(), got, ok)
 		}
 	}
 	for _, address := range []string{"", "a b", "a\nb", "a)", "(", "\x00", "\xff"} {
-		if (Image{"", address}).Valid() {
+		if (Image{Address: address}).Valid() {
 			t.Errorf("%q is no address", address)
 		}
+	}
+	for _, width := range []int{-1, 100000} {
+		if (Image{Address: "a", Width: width}).Valid() {
+			t.Errorf("%d is no width", width)
+		}
+	}
+}
+
+// A picture's width is one step of its own, whatever was typed before and
+// after it, and moves no selection.
+func TestSetImageWidth(t *testing.T) {
+	for _, c := range []struct {
+		from  string
+		row   int
+		width int
+		want  string
+	}{
+		{"上|\n![猫](a)\n下", 1, 360, "上|\n![猫|360](a)\n下"},
+		{"上\n![猫](a)\n下|", 1, 360, "上\n![猫|360](a)\n下|"},
+		{"|![](a)|", 0, 48, "|![|48](a)|"},
+		{"上|文\n![](a)\n下|文", 1, 48, "上|文\n![|48](a)\n下|文"},
+		{"![](a)|", 0, 48, "![|48](a)|"},
+		{"|![](a)", 0, 48, "|![|48](a)"},
+		{"  ![](a)  |\r\n下", 0, 48, "  ![|48](a)  |\r\n下"},
+		{`![a\]b](a_(1))|`, 0, 48, `![a\]b|48](a_(1))|`},
+	} {
+		e := at(t, c.from)
+		was := e.Text()
+		id := e.Line(c.row).ID
+		if !e.SetImageWidth(c.row, c.width) || marked(e) != c.want || e.Line(c.row).ID != id {
+			t.Errorf("%q: %q", c.from, marked(e))
+		}
+		if !e.Undo() || e.Text() != was || marked(e) != c.from {
+			t.Errorf("%q: undone %q", c.from, marked(e))
+		}
+		if !e.Redo() || marked(e) != c.want {
+			t.Errorf("%q: redone %q", c.from, marked(e))
+		}
+	}
+	// A width given again takes the place of the one before, and 0 of any.
+	const said = "上\n![a|b|360x240](a)\n下"
+	e := withImages(said)
+	e.Select(0, 0)
+	for _, c := range []struct {
+		width int
+		want  string
+	}{{200, "![a|b|200](a)"}, {0, "![a|b](a)"}, {99999, "![a|b|99999](a)"}} {
+		if !e.SetImageWidth(1, c.width) || e.Line(1).Text != c.want {
+			t.Errorf("%d: %q", c.width, e.Line(1).Text)
+		}
+	}
+	// Each is a step of its own, apart from the typing around it.
+	e.Select(e.Len(), e.Len())
+	e.Type("好")
+	e.SetImageWidth(1, 100)
+	e.SetImageWidth(1, 120)
+	e.Type("吗")
+	for _, want := range []string{"![a|b|120](a)\n下好", "![a|b|100](a)\n下好", "![a|b|99999](a)\n下好", "![a|b|99999](a)\n下", "![a|b](a)\n下", "![a|b|200](a)\n下", "![a|b|360x240](a)\n下"} {
+		if e.Undo(); e.Text() != "上\n"+want {
+			t.Fatalf("%q, not %q", e.Text(), want)
+		}
+	}
+	// Nothing to do, or nowhere to.
+	version := e.Version()
+	for _, c := range [][2]int{{0, 48}, {2, 48}, {-1, 48}, {3, 48}, {1, 360}, {1, -1}, {1, 100000}} {
+		if e.SetImageWidth(c[0], c[1]) {
+			t.Errorf("row %d to %d", c[0], c[1])
+		}
+	}
+	e.ReadOnly = true
+	if e.SetImageWidth(1, 48) {
+		t.Error("written while read-only")
+	}
+	e.ReadOnly = false
+	e.SetImages(false)
+	if e.SetImageWidth(1, 48) || e.Version() != version || e.Text() != said {
+		t.Errorf("%q", e.Text())
+	}
+}
+
+// A picture stored while another is resized still goes where it was
+// pasted.
+func TestPlaceBesideResizedImage(t *testing.T) {
+	e := at(t, "上\n![](a)|\n下")
+	p := e.Place()
+	e.SetImageWidth(1, 300)
+	if !e.InsertImagesAt(p, Image{Address: "b"}) || marked(e) != "上\n![|300](a)\n![](b)|\n下" {
+		t.Fatalf("%q", marked(e))
 	}
 }
 
@@ -236,14 +345,14 @@ func TestTypingImageByHand(t *testing.T) {
 }
 
 func TestInsertImages(t *testing.T) {
-	one := []Image{{"", "a"}}
+	one := []Image{{Address: "a"}}
 	for _, c := range []struct {
 		name, from string
 		images     []Image
 		want       string
 	}{
 		{"empty", "|", one, "![](a)|"},
-		{"two on an empty line", "上\n|\n下", []Image{{"", "a"}, {"乙", "b"}}, "上\n![](a)\n![乙](b)|\n下"},
+		{"two on an empty line", "上\n|\n下", []Image{{Address: "a"}, {Alt: "乙", Address: "b"}}, "上\n![](a)\n![乙](b)|\n下"},
 		{"line start", "|文", one, "![](a)|\n文"},
 		{"line end", "文|", one, "文\n![](a)|"},
 		{"inside a paragraph", "一|二", one, "一\n![](a)|\n二"},
@@ -281,7 +390,7 @@ func TestInsertImages(t *testing.T) {
 		}
 	}
 	e := at(t, "一|")
-	if e.InsertImages() || e.InsertImages(Image{"", "a b"}) || New("").InsertImages(one...) {
+	if e.InsertImages() || e.InsertImages(Image{Address: "a b"}) || New("").InsertImages(one...) {
 		t.Fatal("inserted what it cannot")
 	}
 	e.ReadOnly = true
@@ -298,19 +407,19 @@ func TestInsertImagesLate(t *testing.T) {
 	e.Type("继续")
 	e.Select(0, 0)
 	e.Type("题")
-	if !e.InsertImagesAt(p, Image{"", "a"}) || marked(e) != "题|上\n正文继续\n![](a)\n下" {
+	if !e.InsertImagesAt(p, Image{Address: "a"}) || marked(e) != "题|上\n正文继续\n![](a)\n下" {
 		t.Fatalf("%q", marked(e))
 	}
 	// The next one stored goes below the first.
 	e.Select(e.Len(), e.Len())
-	if !e.InsertImagesAt(p, Image{"", "b"}) || marked(e) != "题上\n正文继续\n![](a)\n![](b)\n下|" {
+	if !e.InsertImagesAt(p, Image{Address: "b"}) || marked(e) != "题上\n正文继续\n![](a)\n![](b)\n下|" {
 		t.Fatalf("%q", marked(e))
 	}
 	// Typed on the empty line it was pasted on: above what was typed.
 	e = at(t, "|")
 	p = e.Place()
 	e.Type("字")
-	if !e.InsertImagesAt(p, Image{"", "a"}) || marked(e) != "![](a)\n字|" {
+	if !e.InsertImagesAt(p, Image{Address: "a"}) || marked(e) != "![](a)\n字|" {
 		t.Fatalf("%q", marked(e))
 	}
 	// The selection it was pasted over is replaced only as it was then.
@@ -318,7 +427,7 @@ func TestInsertImagesLate(t *testing.T) {
 	p = e.Place()
 	e.Select(len("一二"), len("一二"))
 	e.Type("新")
-	if !e.InsertImagesAt(p, Image{"", "a"}) || marked(e) != "一二新|三四\n![](a)" {
+	if !e.InsertImagesAt(p, Image{Address: "a"}) || marked(e) != "一二新|三四\n![](a)" {
 		t.Fatalf("%q", marked(e))
 	}
 	// The line it was on is gone.
@@ -326,7 +435,7 @@ func TestInsertImagesLate(t *testing.T) {
 	p = e.Place()
 	e.Select(0, len("一\n二\n"))
 	e.Delete()
-	if !e.InsertImagesAt(p, Image{"", "a"}) || marked(e) != "![](a)|\n三" {
+	if !e.InsertImagesAt(p, Image{Address: "a"}) || marked(e) != "![](a)|\n三" {
 		t.Fatalf("%q", marked(e))
 	}
 }
@@ -337,13 +446,13 @@ func TestPlaceAcrossLoad(t *testing.T) {
 	p := e.Place()
 	// The same document from disk again, with a line more above.
 	e.Load("零\n一\n二\n三")
-	if !e.InsertImagesAt(p, Image{"", "a"}) || e.Text() != "零\n一\n二\n![](a)\n三" {
+	if !e.InsertImagesAt(p, Image{Address: "a"}) || e.Text() != "零\n一\n二\n![](a)\n三" {
 		t.Fatalf("%q", e.Text())
 	}
 	p = e.Place()
 	e.Document = "乙"
 	e.Load("别的文稿")
-	if e.InsertImagesAt(p, Image{"", "a"}) || e.Text() != "别的文稿" || e.CanUndo() {
+	if e.InsertImagesAt(p, Image{Address: "a"}) || e.Text() != "别的文稿" || e.CanUndo() {
 		t.Fatalf("%q", e.Text())
 	}
 	if _, ok := p.Offset(); ok {
@@ -351,17 +460,19 @@ func TestPlaceAcrossLoad(t *testing.T) {
 	}
 	e.Document = "甲"
 	e.Load("一")
-	if e.InsertImagesAt(p, Image{"", "a"}) || e.InsertImagesAt(nil, Image{"", "a"}) || e.InsertImagesAt(New("").Place(), Image{"", "a"}) {
+	if e.InsertImagesAt(p, Image{Address: "a"}) || e.InsertImagesAt(nil, Image{Address: "a"}) || e.InsertImagesAt(New("").Place(), Image{Address: "a"}) {
 		t.Fatal("a place in another text")
 	}
 	// Without a name no one can tell the document is the same.
 	e = at(t, "一|")
 	p = e.Place()
 	e.Load("一")
-	if e.InsertImagesAt(p, Image{"", "a"}) {
+	if e.InsertImagesAt(p, Image{Address: "a"}) {
 		t.Fatal("placed in an unnamed document")
 	}
 }
+
+var sized = regexp.MustCompile(`\|[12]00\]\(media`)
 
 // Random edits keep what images promise: the kinds are those of the text
 // read afresh, the caret is never inside a picture, no edit but the
@@ -378,7 +489,7 @@ func TestImagesUnderRandomEdits(t *testing.T) {
 			if r.Intn(4) > 0 {
 				e.Select(e.sel.Anchor, e.sel.Anchor)
 			}
-			switch r.Intn(13) {
+			switch r.Intn(14) {
 			case 0:
 				e.Type("a")
 			case 1:
@@ -396,7 +507,7 @@ func TestImagesUnderRandomEdits(t *testing.T) {
 			case 7:
 				e.SetBlock([]Kind{Heading, Quote, Bullet, Ordered, Paragraph, CodeBlock}[r.Intn(6)], 2)
 			case 8:
-				e.InsertImages(Image{"新", "n"})
+				e.InsertImages(Image{Alt: "新", Address: "n"})
 			case 9:
 				e.Undo()
 			case 10:
@@ -405,6 +516,8 @@ func TestImagesUnderRandomEdits(t *testing.T) {
 				e.Erase(e.WordStep(e.sel.Head, 1-2*r.Intn(2)))
 			case 12:
 				e.Nest(r.Intn(2) == 0)
+			case 13:
+				e.SetImageWidth(r.Intn(e.LineCount()), 100*r.Intn(3))
 			}
 			fresh := withImages(e.Text())
 			for i := range e.LineCount() {
@@ -419,6 +532,7 @@ func TestImagesUnderRandomEdits(t *testing.T) {
 			// A line that starts as a picture and goes on was broken.
 			for i := range e.LineCount() {
 				l := e.Line(i)
+				l.Text = sized.ReplaceAllString(l.Text, "](media")
 				fenced = fenced || l.Text == pic && l.Kind == CodeBlock
 				if l := l.Text; !fenced && l != pic && strings.Contains(strings.TrimLeft(l, " >-#0123456789."), pic) {
 					t.Fatalf("seed %d step %d: joined %q", seed, step, l)

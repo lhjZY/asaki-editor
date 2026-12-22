@@ -48,7 +48,7 @@ ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 
 ## 图片
 
-显示规则和编辑行为见 [D30](markdown-editing.md#图片)。控件只认正文里的地址，不读文件，也不知道图片存在哪里。
+显示规则和编辑行为见 [D30](markdown-editing.md#图片)，拖动调整大小见 [D31](markdown-editing.md#调整大小)，宿主不需要接入。用户设定的宽度在正文里，由 `Line.Image()` 的 `Width` 给出；宿主自己从正文提取标题、摘要或建立搜索时要去掉它。控件只认正文里的地址，不读文件，也不知道图片存在哪里。
 
 ```go
 v.SetImages(&mygoeditor.Images{

@@ -83,6 +83,7 @@
 | `Block()` / `CanSetBlock(kind, level)` / `SetBlock(kind, level)` | 选区涉及各行共同的段落样式、能否设置、设置为段落、标题、引用、列表或代码块。规则见[段落样式](markdown-editing.md#段落样式)，实现在 [blocks.go](../blocks.go) |
 | `SetImages(on)` / `Images()` | 开关[图片](markdown-editing.md#图片)。开启后独占一行的图片是一个整体，`Line` 的 `Kind` 为 `ImageLine`，`Line.Image()` 返回说明和地址。默认关闭。使用 MyGo 控件时由控件的 `SetImages` 设置。实现在 [images.go](../images.go) |
 | `InsertImages(images...)` / `InsertImagesAt(place, images...)` | 在光标处或先前记下的位置插入图片，各占一行，合为一步撤销，`Changed` 的来源为 `image` |
+| `SetImageWidth(row, width)` | 改写某一行图片的[显示宽度](markdown-editing.md#调整大小)，0 为去掉宽度。单独一步撤销，`Changed` 的来源为 `image-width`。只读、该行不是图片或宽度没有变化时返回 false |
 | `Place()` / `PlaceAt(offset)` | 记下选区或某个偏移，随之后的修改移动，供宿主保存图片期间持有。换入另一篇文档后失效。不再使用时直接丢弃，不需要释放 |
 | `Draft()` | 正在手工输入、已构成图片语法但仍显示为文字的行的标识，供界面在它变化时重排该行 |
 | `CanUndo` / `CanRedo` / `CanUndoCorrection` | 宿主据此启用菜单项 |

@@ -755,9 +755,15 @@ func TestSplicedImagesMatchFresh(t *testing.T) {
 		if r.IntN(3) > 0 {
 			e.Select(e.Selection().Anchor, e.Selection().Anchor)
 		}
-		switch r.IntN(8) {
+		switch r.IntN(9) {
 		case 0, 1:
 			tt.Type("字")
+		case 8:
+			for i, n := r.IntN(e.LineCount()), 0; n < e.LineCount(); i, n = (i+1)%e.LineCount(), n+1 {
+				if e.SetImageWidth(i, []int{0, 120, 5000}[r.IntN(3)]) {
+					break
+				}
+			}
 		case 2:
 			press(tt, deleteBackward, false)
 		case 3:

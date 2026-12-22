@@ -131,10 +131,11 @@ func (v *View) shape(width float32) {
 	// change height with no edit, as a line the caret left hides its
 	// markers and wraps one row shorter (anchor), or an edit of the host's
 	// puts a picture above. With the caret's line out of view, the first
-	// line in view keeps its place instead.
+	// line in view keeps its place instead. A picture being resized stays
+	// under the hand, and what is below it moves.
 	var anchor *paragraph
 	var anchorTop float32
-	if rows := v.layout.rows; (!rebuild || drafted && !edited || v.steady) && !resize && len(rows) > 0 {
+	if rows := v.layout.rows; (!rebuild || drafted && !edited || v.steady) && !resize && !v.resettled && len(rows) > 0 {
 		at := head
 		if edited {
 			at = v.head // the rows are still where the last layout had them

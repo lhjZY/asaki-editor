@@ -278,8 +278,8 @@ func (v *View) imageAt(x, y float32) *paragraph {
 // noText stands for the text of a picture's row, which has none.
 var noText = &ui.TextLayout{}
 
-// shapeImage lays a picture out at its size, shrunk to the column when it
-// is wider. The row is one step wide: before the picture, and after it.
+// shapeImage lays a picture out at its size, or at the width it was given,
+// shrunk to the column when it is wider. The row is one step wide: before the picture, and after it.
 func (v *View) shapeImage(row *paragraph, wrap float32) {
 	row.size, _ = row.heading.Step(v.typo.headingSize(0), v.now, 0, false)
 	row.moving, row.sizing, row.roomed = false, false, false
@@ -287,12 +287,13 @@ func (v *View) shapeImage(row *paragraph, wrap float32) {
 	row.x0, row.x1, row.prefix = 0, 0, 0
 	row.text, row.width = noText, wrap
 	row.picture, _ = row.line.Image()
-	w, h, known := v.pictures.size(row.picture.Address)
-	if !known {
-		w, h = wrap, unknownHeight
-	} else if w > wrap {
-		w, h = wrap, h*wrap/w
+	set := row.picture.Width
+	if r := v.resizing; r != nil && r.id == row.line.ID {
+		set = r.width
 	}
+	w, h, known := v.pictures.size(row.picture.Address)
+	w, h = fitImage(w, h, known, set, wrap)
+	row.sized = known
 	row.image = ui.Rect{Y: imagePad, W: max(1, w), H: max(1, h)}
 	row.height = row.image.H + 2*imagePad
 	row.firstBottom = row.height
@@ -361,6 +362,7 @@ func (row *paragraph) paintImage(v *View, p *ui.Painter, x, y float32, selected 
 		o := ringGap + ringWidth
 		p.Border(ui.Rect{X: r.X - o, Y: r.Y - o, W: r.W + 2*o, H: r.H + 2*o}, ring, ringWidth, radius+o)
 	}
+	row.paintGrip(v, p, r, selected && v.imageSelected())
 }
 
 // paintAlt says what a picture that is missing, or long in coming, is of.

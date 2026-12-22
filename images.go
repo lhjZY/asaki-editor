@@ -2,6 +2,7 @@ package editor
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -9,23 +10,72 @@ import (
 )
 
 // Image is a picture as the text writes it, ![Alt](Address), alone on its
-// line. What the address names is the host's business: the editor neither
-// reads files nor knows where pictures are kept.
-type Image struct{ Alt, Address string }
+// line, or ![Alt|Width](Address) with the width it was given, as Obsidian
+// writes one. What the address names is the host's business: the editor
+// neither reads files nor knows where pictures are kept.
+type Image struct {
+	Alt, Address string
+	// Width is how wide the picture shows, in DIPs, its height following;
+	// 0 is its own width.
+	Width int
+}
+
+// maxImageWidth is the widest a picture's Markdown says.
+const maxImageWidth = 99999
 
 // Valid reports whether the line for img reads back as the same picture:
 // the address is not empty, holds no spaces or control characters, and its
-// parentheses pair up.
+// parentheses pair up, and the width is one a line can say.
 func (img Image) Valid() bool {
-	return img.Address != "" && utf8.ValidString(img.Alt) && utf8.ValidString(img.Address) && balanced(img.Address) &&
+	return img.Width >= 0 && img.Width <= maxImageWidth && img.Address != "" && utf8.ValidString(img.Alt) && utf8.ValidString(img.Address) && balanced(img.Address) &&
 		!strings.ContainsFunc(img.Address, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) })
 }
 
 // Markdown is the picture's line, without a line ending. Line breaks in
-// Alt become spaces, and its brackets are escaped.
+// Alt become spaces, and its brackets are escaped, as is an end that would
+// read as a width.
 func (img Image) Markdown() string {
-	alt := strings.Join(strings.Fields(img.Alt), " ")
-	return "![" + escapeAlt.Replace(alt) + "](" + img.Address + ")"
+	alt := escapeAlt.Replace(strings.Join(strings.Fields(img.Alt), " "))
+	if img.Width > 0 {
+		alt += widthMark(img.Width)
+	} else if at, w := imageWidth(alt); w > 0 {
+		alt = alt[:at] + `\` + alt[at:]
+	}
+	return "![" + alt + "](" + img.Address + ")"
+}
+
+func widthMark(width int) string { return "|" + strconv.Itoa(width) }
+
+// imageWidth reads the width at the end of a picture's description as
+// written, |360, or |360x240, whose height follows the width all the same.
+// at is where it starts; width is 0, and at the end, for none.
+func imageWidth(alt string) (at, width int) {
+	at = strings.LastIndexByte(alt, '|')
+	if at < 0 {
+		return len(alt), 0
+	}
+	slashes := 0
+	for at-slashes > 0 && alt[at-slashes-1] == '\\' {
+		slashes++
+	}
+	w, h, tall := strings.Cut(alt[at+1:], "x")
+	width = imageLength(w)
+	if slashes%2 > 0 || tall && imageLength(h) == 0 || width == 0 {
+		return len(alt), 0
+	}
+	return at, width
+}
+
+// imageLength reads digits alone, with no leading zero; 0 for others.
+func imageLength(s string) int {
+	if s == "" || s[0] == '0' || strings.ContainsFunc(s, func(r rune) bool { return r < '0' || r > '9' }) {
+		return 0
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n > maxImageWidth {
+		return 0
+	}
+	return n
 }
 
 var escapeAlt = strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`)
@@ -36,7 +86,40 @@ func (l Line) Image() (Image, bool) {
 		return Image{}, false
 	}
 	s := l.Spans[0]
-	return Image{unescape(l.Text[s.Content:s.End]), s.URL}, true
+	alt := l.Text[s.Content:s.End]
+	at, width := imageWidth(alt)
+	return Image{Alt: unescape(alt[:at]), Address: s.URL, Width: width}, true
+}
+
+// SetImageWidth has the picture on row show width DIPs wide, or with 0 at
+// its own width, as one undo step with source "image-width". The selection
+// stays where it is in the text. It reports false, changing nothing, when
+// the row holds no picture, the editor is read-only, or the picture is
+// that wide already.
+func (e *Editor) SetImageWidth(row, width int) bool {
+	if e.ReadOnly || row < 0 || row >= e.LineCount() || width < 0 || width > maxImageWidth {
+		return false
+	}
+	l := e.Line(row)
+	img, ok := l.Image()
+	if !ok || img.Width == width {
+		return false
+	}
+	s := l.Spans[0]
+	at, _ := imageWidth(l.Text[s.Content:s.End])
+	var mark string
+	if width > 0 {
+		mark = widthMark(width)
+	}
+	// The whole line is replaced: an edit inside it would be one beside
+	// the picture, which goes to a line of its own.
+	text := l.Text[:s.Content+at] + mark + l.Text[s.End:]
+	a, b := l.Start, l.Start+len(l.Text)
+	sel := Selection{moved(e.sel.Anchor, a, b, len(text)), moved(e.sel.Head, a, b, len(text))}
+	e.closeStep()
+	ok = e.replace(a, b, text, "image-width", sel, nil)
+	e.closeStep()
+	return ok
 }
 
 func unescape(s string) string {
@@ -88,7 +171,7 @@ func parseImage(text string) (Span, bool) {
 }
 
 // SetImages turns pictures on or off. On, a line that holds only
-// ![alt](address), outside a code block, is one object with the Kind
+// ![alt](address), or ![alt|width](address), outside a code block, is one object with the Kind
 // ImageLine: the caret stands before or after it and never inside, one
 // Backspace or Delete beside it removes it, and what is typed beside it
 // goes to a line of its own. Off, as New leaves it, the line is a

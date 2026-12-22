@@ -315,6 +315,8 @@ GOWORK=off go test -run 'LongNoteBudget|SplicedRows' -v .
 - [x] 在图片前后及跨图片选区上组字，候选确认后的原文。组字期间到达的图片等组字结束。
 - [x] 粘贴图片数据、图片文件、同时带文字的图片，拖入到行间和代码块旁，延迟插入、换文档后拒绝、只读。
 - [x] 逐行更新的布局与重新排版一致。图文交替的五千行文稿中键入一字约 0.19 ms，与纯文字相当（`go test -bench Images`）。
+- [x] 宽度的识别、转义和往返，`SetImageWidth` 加入随机编辑。拖动时上边、页面和下方文字的位置，百分比，最窄、最宽和回到原宽，一步撤销和重做，Esc、中断、只读，拖动期间正文改变。用例在 [resize_test.go](../adapters/mygoeditor/resize_test.go)。
 - [x] 用测试器渲染浅色与深色的等待、已读、缺失、选中、光标和拖入状态并逐张查看，`EDITOR_IMAGE_PREVIEW=目录 GOWORK=off go test -run ImagePreview ./` 在 Playground 目录可复现。
 - [ ] 在 macOS 真实窗口中从截图、访达和浏览器粘贴，从访达拖入。
+- [ ] 在真实窗口中用鼠标和触控板拖动调整图片大小。
 - [ ] 在 Windows 上粘贴图片与拖入文件。

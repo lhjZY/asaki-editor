@@ -57,6 +57,8 @@ type paragraph struct {
 	// description once painted.
 	picture editor.Image
 	image   ui.Rect
+	sized   bool // the picture's own size is known
+	gripped motion.Transition
 	alt     *ui.TextLayout
 	altText string
 	// provisional marks the row an input method composes on beside a

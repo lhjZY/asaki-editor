@@ -89,7 +89,9 @@ type View struct {
 	// steady has the next layout keep the line in view where it is, after
 	// an edit that is not the user's.
 	steady                bool
-	dropping              bool // files are over the view, at dropPoint
+	resizing              *imageResize // a picture's grip is dragged
+	resettled             bool         // the next frame shows a picture resized
+	dropping              bool         // files are over the view, at dropPoint
 	dropPoint             ui.Point
 	copied                uint64 // the fence whose code was just copied
 	copiedAt              time.Time
@@ -329,7 +331,7 @@ func (v *View) unmount() {
 	v.Engine.Notify = nil
 	v.highlighter.stop()
 	v.pictures.stop()
-	v.dropping = false
+	v.dropping, v.resizing = false, nil
 	v.Cancel()
 	// Pictures that waited for the composition go in now.
 	for _, w := range v.waiting {
@@ -632,7 +634,7 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		// rows would fade over text that is no longer there.
 		edited := v.version != v.paintedVersion
 		v.paintedVersion = v.version
-		rows := v.highlight.Step(targets, now, 32, v.effective.Selection && !v.dragging && !composing && !(edited && len(targets) == 0))
+		rows := v.highlight.Step(targets, now, 32, v.effective.Selection && !v.dragging && !composing && !v.resettled && !(edited && len(targets) == 0))
 		fill := th.Selection
 		if !v.focused {
 			fill = th.Unfocused
@@ -692,7 +694,8 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 			v.activity = now
 		}
 		shape := v.layout.caretShape(v.visual(selection.Caret()), v.typo.size)
-		rect := v.caret.Step([4]float32{shape.X, shape.Y, shape.W, shape.H}, now, motion.Frequency(motion.CaretDuration), v.effective.CaretSlide)
+		rect := v.caret.Step([4]float32{shape.X, shape.Y, shape.W, shape.H}, now, motion.Frequency(motion.CaretDuration), v.effective.CaretSlide && !v.resettled)
+		v.resettled = false
 		if !v.focused || v.Engine.ReadOnly || v.dropping || v.imageSelected() {
 			return
 		}
