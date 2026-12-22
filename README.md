@@ -39,6 +39,7 @@ GOWORK=off CGO_ENABLED=0 go run ./examples/basic
 | 按 ⌘D | 可切换选区工具栏、语法高亮、语言识别、打字机模式和视觉反馈。打字机模式默认关闭，开启后手动滚动会暂停居中，继续输入时恢复 |
 | 调整排版 | 在调试面板选择书写宽度、正文字号、行高和三类字体。⌘= 和 ⌘- 逐级调整字号，⌘0 恢复 17px，标题按比例缩放 |
 | 键盘编辑 | ⌥←/→ 按词移动，⌘←/→ 到视觉行首尾，⌘↑/↓ 到文首文末，⌥⌫ 删词，⌘⌫ 删到行首，Page Up/Down 翻页，⌘S 发出保存请求。Windows 使用对应的 Ctrl 与 Home/End 组合 |
+| 图片 | 独占一行的 `![说明](地址)` 显示为图片，单击选中，方向键越过，退格整张删除。可粘贴截图或图片文件，也可从访达拖入，图片只留在演示窗口的内存中。[规则见此](docs/markdown-editing.md#图片) |
 | 自动修正 | 补入的空格或替换的标点短暂显示琥珀色底色。减弱动态效果时不渐隐。中文后的括号和省略号、破折号用全角形式，引号保持原样，邮箱、路径和行内公式保持原样。调试面板“输入辅助”一组可逐项关闭 |
 
 ### 已实现
@@ -48,6 +49,7 @@ GOWORK=off CGO_ENABLED=0 go run ./examples/basic
 - [MyGo 输入适配器](adapters/mygo/client.go)负责 UTF-16 范围和组字预览。[编辑控件](docs/mygo-control.md)可直接嵌入 MyGo 窗口，支持多个实例、只读、嵌入留白、宿主快捷键和滚动控制，[Playground](examples/playground) 与 [embed 示例](examples/embed) 都只通过它的公开接口使用编辑器。控件使用[按段落缓存的布局](adapters/mygoeditor/layout.go)，绘制、命中测试和输入法定位共享字形坐标。拖选时冻结标记显隐，组字时光标立即就位。离散滚轮使用平滑过渡，精确滚动和系统惯性直接跟手。
 - [排版](adapters/mygoeditor/typography.go)的字体以“西文, 中文”列表交给排版引擎，西文字体缺字时回退到中文字体，再回退到系统字体。[键盘操作](adapters/mygoeditor/keys.go)按 MyGo 的平台键位表解析，上下移动保留起始列。[鼠标](adapters/mygoeditor/mouse.go)负责按词或按行拖选、边缘滚动和右键菜单。Playground 用 [wordseg](wordseg) 分词，它是 Incipit 使用的 ICU 分词规则与中日文词典引擎，原样复制，词表约 4 MB，编入程序后直接读取，无需加载。
 - [设置](settings/settings.go)把排版、动效、写作、输入辅助和 Markdown 五组选项合成一个值，提供默认值、合法性检查、JSON 读取（缺的项取默认值，越界的值收回范围）和[从 Asaki 旧偏好迁移](settings/asaki.go)。[主题](theme/theme.go)按用途命名全部颜色，默认是 Radix 浅色与深色，宿主可从任一套改起；切换主题只重绘，不重新解析原文。内核新增[会话状态](session.go)：每个事件带宿主给的文档标识，`Modified`/`Saved` 判断是否有未保存的修改（撤销回已保存的内容算已保存），`Load` 整体换入外部内容，`ReadOnly` 拒绝一切编辑，`SetFocused` 发出 `FocusChanged`，`Formats` 查询选区所在的行内格式，`Block`/`SetBlock` 查询和设置选区各行的[段落样式](docs/markdown-editing.md#段落样式)。
+- [图片](images.go)由宿主开启。内核把独占一行的图片当作一个整体编辑，[控件](adapters/mygoeditor/images.go)向宿主询问尺寸、在后台读取，并把粘贴和拖入的图片交给宿主保存，[接入方式见此](docs/mygo-control.md#图片)。
 - [外部调用示例](examples/basic/main.go)只需根模块。仓库发布前，在另一个 Go 项目的 go.mod 中使用 `require github.com/lhjZY/asaki-editor v0.0.0` 和 `replace github.com/lhjZY/asaki-editor => /实际路径/editor`。验证方式见[实施与验收](docs/verification.md)。
 
 ### 下一步
@@ -74,7 +76,7 @@ GOWORK=off CGO_ENABLED=0 go run ./examples/basic
 | [标题排版](docs/markdown-editing.md#标题与正文) | 支持六级标题，与正文共用四档字号 |
 | [链接编辑](docs/markdown-editing.md#链接编辑) | 就地改文字，悬停看地址，⌘K 编辑链接，⌘ + 单击打开。选中文字粘贴 URL 可建立链接 |
 | [代码块](docs/markdown-editing.md#代码块) | 支持语法高亮和自动语言识别，可独立配置。手动声明优先，识别结果不写入原文 |
-| 首版 Markdown | 标题、强调、列表、任务列表、引用、链接、行内代码、代码块 |
+| 首版 Markdown | 标题、强调、列表、任务列表、引用、链接、行内代码、代码块。之后加入删除线和[图片](docs/markdown-editing.md#图片) |
 | [有序列表](docs/markdown-editing.md#有序列表编号) | 中间插入新项时默认重排后续编号，可单独关闭。关闭后仍生成新项编号 |
 | [任务列表](docs/markdown-editing.md#任务列表) | 点击复选框只更新 Markdown 勾选标记，与 Asaki 待办相互独立 |
 | 自动排印 | 对齐 Incipit，直接修改 Markdown 原文，默认开启、可逐项关闭，支持单独撤销自动修正 |

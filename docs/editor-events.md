@@ -81,6 +81,10 @@
 | `LinesSince(version)` | 告诉界面某个版本之后哪些行变了：当时的第 `first` 起 `old` 行，现在是第 `first` 起 `now` 行，其余行的标识、文字和语法都不变，范围之后的行整体移动。跨过 `Load` 或落后太多（约 128 至 256 次修改）时 `ok` 为 false，需要重排全部行。见 [lines.go](../lines.go) |
 | `Formats()` | 选区（或光标）所在的行内格式，由外到内，供工具栏显示按下状态。删除线报 `Strike` |
 | `Block()` / `CanSetBlock(kind, level)` / `SetBlock(kind, level)` | 选区涉及各行共同的段落样式、能否设置、设置为段落、标题、引用、列表或代码块。规则见[段落样式](markdown-editing.md#段落样式)，实现在 [blocks.go](../blocks.go) |
+| `SetImages(on)` / `Images()` | 开关[图片](markdown-editing.md#图片)。开启后独占一行的图片是一个整体，`Line` 的 `Kind` 为 `ImageLine`，`Line.Image()` 返回说明和地址。默认关闭。使用 MyGo 控件时由控件的 `SetImages` 设置。实现在 [images.go](../images.go) |
+| `InsertImages(images...)` / `InsertImagesAt(place, images...)` | 在光标处或先前记下的位置插入图片，各占一行，合为一步撤销，`Changed` 的来源为 `image` |
+| `Place()` / `PlaceAt(offset)` | 记下选区或某个偏移，随之后的修改移动，供宿主保存图片期间持有。换入另一篇文档后失效。不再使用时直接丢弃，不需要释放 |
+| `Draft()` | 正在手工输入、已构成图片语法但仍显示为文字的行的标识，供界面在它变化时重排该行 |
 | `CanUndo` / `CanRedo` / `CanUndoCorrection` | 宿主据此启用菜单项 |
 | `Notify` | 每个事件入队时调用。界面适配器据此重绘，宿主直接改内核时（例如异步保存完成后调用 `Saved`）也能及时显示并收到事件 |
 
