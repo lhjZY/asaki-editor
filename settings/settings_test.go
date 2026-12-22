@@ -19,6 +19,7 @@ func TestDefaultsMatchThePackages(t *testing.T) {
 	}
 	r := editor.DefaultRules()
 	r.CJK, r.Renumber, r.ProtectEmptyPair = false, false, true
+	r.MergeWindow = 0
 	if got := d.WithRules(r).Rules(); got != r {
 		t.Fatal(got)
 	}
@@ -31,15 +32,17 @@ func TestDefaultsMatchThePackages(t *testing.T) {
 func TestValidateAndNormalize(t *testing.T) {
 	s := Default()
 	s.Typography.Size, s.Typography.LineHeight, s.Typography.Width = 40, float32(math.NaN()), "huge"
-	if p := s.Validate(); len(p) != 3 || p[0].Field != "typography.size" {
+	s.History.MergeWindow = MaxMergeWindow + 1
+	if p := s.Validate(); len(p) != 4 || p[0].Field != "typography.size" {
 		t.Fatal(p)
 	}
 	n := s.Normalize()
-	if n.Typography.Size != MaxSize || n.Typography.LineHeight != DefaultLineHeight || n.Typography.Width != Standard {
+	if n.Typography.Size != MaxSize || n.Typography.LineHeight != DefaultLineHeight || n.Typography.Width != Standard || n.History.MergeWindow != MaxMergeWindow {
 		t.Fatal(n.Typography)
 	}
 	s.Typography.Size, s.Typography.Width = 3, Full
-	if n := s.Normalize(); n.Typography.Size != MinSize || n.Typography.Width != Full || n.Typography.Width.Pixels() != 0 {
+	s.History.MergeWindow = -1
+	if n := s.Normalize(); n.History.MergeWindow != 0 || n.Typography.Size != MinSize || n.Typography.Width != Full || n.Typography.Width.Pixels() != 0 {
 		t.Fatal(n.Typography)
 	}
 }
@@ -49,6 +52,7 @@ func TestDecodeRoundTripAndOlderData(t *testing.T) {
 	s.Typography.CJKFont, s.Typography.Width = "霞鹜文楷", Wide
 	s.Motion.Enabled = false
 	s.Typing.CJK.Spacing = false
+	s.History.MergeWindow = 0
 	data, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal(err)

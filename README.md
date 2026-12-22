@@ -46,7 +46,7 @@ GOWORK=off CGO_ENABLED=0 go run ./examples/basic
 
 ### 已实现
 
-- [内核](editor.go)支持原文、字素移动、方向选区、局部编辑历史、撤销自动修正和增量事件。[历史](history.go)把 1 秒内连续的键入或退格合并为一步，移动光标、换类操作和自动修正都会另起一步，最多保留 1000 步。[按词移动与删除](words.go)使用 Unicode 分词。宿主可通过 `Segmenter` 为连续汉字和假名提供词典分词，内核默认逐字处理，不依赖词典。
+- [内核](editor.go)支持原文、字素移动、方向选区、局部编辑历史、撤销自动修正和增量事件。[历史](history.go)把间隔不超过 750 毫秒的连续键入或退格合并为一步，间隔可以[设置](settings/settings.go)，移动光标、换类操作和自动修正都会另起一步，最多保留 1000 步。[按词移动与删除](words.go)使用 Unicode 分词。宿主可通过 `Segmenter` 为连续汉字和假名提供词典分词，内核默认逐字处理，不依赖词典。
 - [Markdown](markdown.go)识别六级标题、强调、删除线、列表、任务、引用、链接、行内代码和三反引号代码块。行内格式按 CommonMark 的分隔符配对规则解析，支持嵌套与转义；汉字、假名和谚文旁的标点也能闭合强调。[输入](input.go)、[排印判断](typography.go)、[结构命令](structure.go)、[列表层级](lists.go)和[跳出与逐级全选](scopes.go)覆盖成对符号、删除保护、中日韩与西文排印、续行、列表缩进和有序列表重排，规则见[输入辅助](docs/typing.md)。
 - [MyGo 输入适配器](adapters/mygo/client.go)负责 UTF-16 范围和组字预览。[编辑控件](docs/mygo-control.md)可直接嵌入 MyGo 窗口，支持多个实例、只读、嵌入留白、宿主快捷键和滚动控制，[Playground](examples/playground) 与 [embed 示例](examples/embed) 都只通过它的公开接口使用编辑器。控件使用[按段落缓存的布局](adapters/mygoeditor/layout.go)，绘制、命中测试和输入法定位共享字形坐标。拖选时冻结标记显隐，组字时光标立即就位。离散滚轮使用平滑过渡，精确滚动和系统惯性直接跟手。
 - [排版](adapters/mygoeditor/typography.go)的字体以“西文, 中文”列表交给排版引擎，西文字体缺字时回退到中文字体，再回退到系统字体。[键盘操作](adapters/mygoeditor/keys.go)按 MyGo 的平台键位表解析，上下移动保留起始列。[鼠标](adapters/mygoeditor/mouse.go)负责按词或按行拖选、边缘滚动和右键菜单。Playground 用 [wordseg](wordseg) 分词，它是 Incipit 使用的 ICU 分词规则与中日文词典引擎，原样复制，词表约 4 MB，编入程序后直接读取，无需加载。

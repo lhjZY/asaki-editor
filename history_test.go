@@ -57,6 +57,45 @@ func TestPauseMoveAndKindSplitSteps(t *testing.T) {
 	}
 }
 
+// MergeWindow is the longest pause within a step, changes what is typed
+// from then on, and at 0 leaves every edit a step.
+func TestMergeWindow(t *testing.T) {
+	steps := func(window, pause time.Duration) (n int) {
+		e, c := clocked("")
+		e.Rules.MergeWindow = window
+		for _, k := range []string{"今", "天", "写"} {
+			e.Type(k)
+			c.wait(pause)
+		}
+		for e.Undo() {
+			n++
+		}
+		return n
+	}
+	for _, tc := range []struct {
+		window, pause time.Duration
+		want          int
+	}{
+		{editor.DefaultMergeWindow, 750 * time.Millisecond, 1},
+		{editor.DefaultMergeWindow, 751 * time.Millisecond, 3},
+		{2 * time.Second, 2 * time.Second, 1},
+		{0, 0, 3},
+	} {
+		if got := steps(tc.window, tc.pause); got != tc.want {
+			t.Errorf("%v apart within %v: %d steps, want %d", tc.pause, tc.window, got, tc.want)
+		}
+	}
+	e, c := clocked("")
+	typeEach(e, c, "今天")
+	e.Rules.MergeWindow = 0
+	typeEach(e, c, "写字")
+	for _, want := range []string{"今天写", "今天", ""} {
+		if !e.Undo() || e.Text() != want {
+			t.Fatalf("got %q, want %q", e.Text(), want)
+		}
+	}
+}
+
 func TestBackspaceMergesAcrossCharacters(t *testing.T) {
 	e, c := clocked("今天写计划")
 	for range 3 {

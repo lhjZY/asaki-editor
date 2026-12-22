@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/lhjZY/asaki-editor"
 	"github.com/lhjZY/asaki-editor/motion"
@@ -24,6 +25,7 @@ type Settings struct {
 	Writing    Writing    `json:"writing"`
 	Typing     Typing     `json:"typing"`
 	Markdown   Markdown   `json:"markdown"`
+	History    History    `json:"history"`
 }
 
 // Typography is D23 and D24. An empty font is the system's own.
@@ -142,6 +144,16 @@ type Markdown struct {
 	Renumber       bool `json:"renumber"`
 }
 
+// History is D34: how undo steps are made.
+type History struct {
+	// MergeWindow is the longest pause, in milliseconds, in typing or
+	// deleting that keeps to one undo step; 0 makes every edit a step.
+	MergeWindow int `json:"mergeWindow"`
+}
+
+// MaxMergeWindow is the longest pause a setting may take, in milliseconds.
+const MaxMergeWindow = int(editor.MaxMergeWindow / time.Millisecond)
+
 // Default is what a new installation starts with.
 func Default() Settings {
 	r := editor.DefaultRules()
@@ -158,6 +170,7 @@ func Default() Settings {
 			Keys:     Keys{r.Leave, r.GrowSelection},
 		},
 		Markdown: Markdown{Highlight: true, DetectLanguage: true, Renumber: r.Renumber},
+		History:  History{int(r.MergeWindow / time.Millisecond)},
 	}
 }
 
@@ -171,11 +184,12 @@ func (s Settings) Rules() editor.Rules {
 		DeletionProtection: t.Deletion.Enabled, ProtectEmptyPair: t.Deletion.EmptyPair,
 		Renumber: s.Markdown.Renumber,
 		Leave:    t.Keys.Leave, GrowSelection: t.Keys.GrowSelection,
+		MergeWindow: time.Duration(s.History.MergeWindow) * time.Millisecond,
 	}
 }
 
-// WithRules is s with the typing choices and renumbering of r, as from a
-// panel that edits editor.Rules directly.
+// WithRules is s with the typing choices, renumbering and undo steps of r,
+// as from a panel that edits editor.Rules directly.
 func (s Settings) WithRules(r editor.Rules) Settings {
 	s.Typing = Typing{
 		Pairs:    Pairs{r.Pairs, r.Brackets, r.QuotePairs, r.SkipCloser, r.DeletePair},
@@ -185,6 +199,7 @@ func (s Settings) WithRules(r editor.Rules) Settings {
 		Keys:     Keys{r.Leave, r.GrowSelection},
 	}
 	s.Markdown.Renumber = r.Renumber
+	s.History.MergeWindow = int(r.MergeWindow / time.Millisecond)
 	return s
 }
 
@@ -209,7 +224,8 @@ type Problem struct {
 func (p Problem) Error() string { return fmt.Sprintf("settings: %s cannot be %v", p.Field, p.Value) }
 
 // Validate lists the values out of range: sizes and line heights past
-// their limits or not numbers, and widths that are none of the four.
+// their limits or not numbers, widths that are none of the four, and
+// pauses past theirs.
 func (s Settings) Validate() []Problem {
 	var out []Problem
 	t := s.Typography
@@ -222,11 +238,14 @@ func (s Settings) Validate() []Problem {
 	if t.Width.Pixels() == 720 && t.Width != Standard {
 		out = append(out, Problem{"typography.width", t.Width})
 	}
+	if w := s.History.MergeWindow; w < 0 || w > MaxMergeWindow {
+		out = append(out, Problem{"history.mergeWindow", w})
+	}
 	return out
 }
 
 // Normalize puts each value Validate would list back in range: a size or
-// line height past a limit stops at it, one that is not a number (or was
+// line height or pause past a limit stops at it, one that is not a number (or was
 // left out) and an unknown width take the default's.
 func (s Settings) Normalize() Settings {
 	d := Default().Typography
@@ -236,6 +255,7 @@ func (s Settings) Normalize() Settings {
 	if t.Width.Pixels() == 720 {
 		t.Width = Standard
 	}
+	s.History.MergeWindow = min(MaxMergeWindow, max(0, s.History.MergeWindow))
 	return s
 }
 

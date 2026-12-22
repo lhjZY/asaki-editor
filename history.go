@@ -6,12 +6,14 @@ import (
 	"unicode/utf8"
 )
 
-// Consecutive typing or deletion within MergeWindow forms one undo step.
-// A pause, a caret move, a different kind of edit, an automatic correction
-// or a non-adjacent edit starts the next step.
+// Consecutive typing or deletion, each edit within Rules.MergeWindow of
+// the last, forms one undo step. A longer pause, a caret move, a different
+// kind of edit, an automatic correction or a non-adjacent edit starts the
+// next step.
 const (
-	MergeWindow  = time.Second
-	HistoryLimit = 1000
+	DefaultMergeWindow = 750 * time.Millisecond
+	MaxMergeWindow     = 5 * time.Second
+	HistoryLimit       = 1000
 )
 
 // merges lists sources whose consecutive edits may share one undo step.
@@ -29,7 +31,7 @@ func (e *Editor) now() time.Time {
 func (e *Editor) record(c change, source string) {
 	now := e.now()
 	n := len(e.undo)
-	if n > 0 && e.open == source && merges[source] && now.Sub(e.lastEdit) < MergeWindow &&
+	if n > 0 && e.open == source && merges[source] && e.Rules.MergeWindow > 0 && now.Sub(e.lastEdit) <= e.Rules.MergeWindow &&
 		c.raw == nil && e.undo[n-1].raw == nil && c.oldSel == e.undo[n-1].newSel && c.oldSel.Anchor == c.oldSel.Head {
 		if m, ok := merge(e.undo[n-1], c); ok {
 			e.undo[n-1] = m

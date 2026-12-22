@@ -305,6 +305,14 @@ GOWORK=off go test -run 'LongNoteBudget|SplicedRows' -v .
 
 仍随长度增长的部分：打开和改变宽度会排版全部段落，50,000 行打开约 88 ms，排版结果常驻内存，约每万行 10 MB；移动插入点时，确定各行位置的一遍扫描在 50,000 行时约 0.3 ms。真实窗口中的输入到上屏延迟和滚动帧时未测。
 
+## 撤销的合并间隔
+
+规则见 [D34](typing.md#d34-撤销)。2026-12-22 在 macOS arm64 验证。用例在 [history_test.go](../history_test.go) 和 [settings_test.go](../settings/settings_test.go)，时间由假时钟给出。
+
+- [x] 间隔恰好等于和刚超过设置值，0 为每次编辑一步，中途修改只影响之后的输入。
+- [x] 设置的默认值、旧数据缺省、越界收回和往返。
+- [ ] 在真实窗口中连续输入中文，体会默认间隔是否合适。
+
 ## 按键提示
 
 规则见 [D33](markdown-editing.md#按键提示)。2026-12-22 在 macOS arm64 验证。内核用例在 [scopes_test.go](../scopes_test.go)，控件用例在 [guides_test.go](../adapters/mygoeditor/guides_test.go)。

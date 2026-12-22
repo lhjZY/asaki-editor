@@ -175,6 +175,11 @@ func (p *playground) pick(label string, options []string, get func(settings.Sett
 	})
 }
 
+// The pauses that may keep to one undo step; 0 makes every edit a step.
+const mergeUnit = " 毫秒"
+
+var mergeWindows = []string{"0" + mergeUnit, "500" + mergeUnit, "750" + mergeUnit, "1000" + mergeUnit, "2000" + mergeUnit, "5000" + mergeUnit}
+
 type toggle struct {
 	label string
 	field func(*settings.Settings) *bool
@@ -241,6 +246,11 @@ func (p *playground) switches() {
 	}
 	p.switchRow(toggle{"Tab 跳出符号与格式", ty(func(x *settings.Typing) *bool { return &x.Keys.Leave }), nil}, false)
 	p.switchRow(toggle{"逐级全选", ty(func(x *settings.Typing) *bool { return &x.Keys.GrowSelection }), nil}, false)
+	p.pick("连续输入合并间隔", mergeWindows, func(c settings.Settings) string {
+		return strconv.Itoa(c.History.MergeWindow) + mergeUnit
+	}, func(c *settings.Settings, v string) {
+		c.History.MergeWindow, _ = strconv.Atoi(strings.TrimSuffix(v, mergeUnit))
+	})
 	p.switchRow(toggle{"有序列表自动编号", func(c *settings.Settings) *bool { return &c.Markdown.Renumber }, nil}, false)
 }
 

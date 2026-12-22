@@ -3,6 +3,7 @@ package editor
 import (
 	"net/url"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -17,6 +18,9 @@ type Rules struct {
 	// Leave lets Leave and Return go out of and back into pairs, formats
 	// and links. GrowSelection has SelectScope take one scope at a time.
 	Leave, GrowSelection bool
+	// MergeWindow is the longest pause in typing or deleting that keeps to
+	// one undo step; 0 makes every edit a step of its own.
+	MergeWindow time.Duration
 }
 
 func DefaultRules() Rules {
@@ -26,6 +30,7 @@ func DefaultRules() Rules {
 		Pairs: true, Brackets: true, QuotePairs: true, SkipCloser: true, DeletePair: true,
 		DeletionProtection: true, Renumber: true,
 		Leave: true, GrowSelection: true,
+		MergeWindow: DefaultMergeWindow,
 	}
 }
 
