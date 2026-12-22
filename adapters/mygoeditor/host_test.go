@@ -218,3 +218,46 @@ func TestHostHearsEachChangeOnce(t *testing.T) {
 	step("load", 1, func() { v.Engine.Load("新") })
 	step("nothing", 0, func() {})
 }
+
+// A sample draws as if it had the focus and follows what the host plays,
+// while the keyboard and the pointer stay with the page around it.
+func TestSample(t *testing.T) {
+	v := newPage("写（一）")
+	v.Sample, v.Embedded = true, true
+	v.Engine.Select(len("写（一"), len("写（一"))
+	field := ui.NewSignal("")
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			ui.TextInput(field).AutoFocus()
+			ui.Box().Style(s.Width(400), s.Height(48)).Children(v.host)
+		})
+	}, 400, 200)
+	rest(tt)
+	if v.guides.shown[editor.GuideLeave] == nil || !v.focused {
+		t.Fatal("not drawn as focused")
+	}
+	tt.Type("外")
+	tt.Key(0, ui.KeyBackspace)
+	tt.Type("面")
+	x, y := v.el.LocalToWindow(20, 20)
+	tt.ClickAt(ui.Point{X: x, Y: y})
+	if field.Peek() != "面" || v.Engine.Text() != "写（一）" || v.Engine.Selection().Head != len("写（一") {
+		t.Fatalf("the page has %q, the sample %q at %v", field.Peek(), v.Engine.Text(), v.Engine.Selection())
+	}
+	v.Engine.Leave()
+	rest(tt)
+	if v.guides.shown[editor.GuideReturn] == nil {
+		t.Fatal("does not follow the host")
+	}
+	tt.SetWindowActive(false)
+	rest(tt)
+	if len(v.guides.shown) != 0 {
+		t.Fatal("shows hints with its window behind")
+	}
+	if u := tt.OwnedWrites(); len(u) > 0 {
+		t.Error(u)
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Error(u)
+	}
+}

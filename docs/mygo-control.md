@@ -40,6 +40,7 @@ ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 | `Focus()` | 把键盘焦点交给控件 |
 | `ScrollOffset()` / `SetScrollOffset(y)` / `RevealCaret()` | 读取或恢复滚动位置，或滚到光标处 |
 | `Embedded` | 嵌在页面中时设为 true，左右留白最少 12px，上下 8px；默认按独立窗口留白 |
+| `Sample` | 在设置页等处演示编辑器：由宿主在 `Engine` 上播放按键，控件照有焦点时的样子绘制，包括光标、按键提示和视觉反馈，但不接受焦点和任何输入，辅助功能也看不到。在 `View()` 之前设置 |
 | `Element()` | 控件的 MyGo 元素，可用来取位置 |
 | `SetImages(images)` | 给出图片来源并开启图片，`nil` 关闭，见[图片](#图片) |
 | `OnImages` | 用户粘贴或拖入了图片，交给宿主保存。在 `View()` 之前设置 |

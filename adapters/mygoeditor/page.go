@@ -64,6 +64,11 @@ type View struct {
 	// Embedded sets the text with small margins at the width it is given,
 	// for an editor inside another page rather than filling a window.
 	Embedded bool
+	// Sample shows the editor at work, as on a settings page, while the
+	// host plays the keys on Engine: it draws as with the keyboard's focus,
+	// yet takes neither focus nor any input, and assistive technology does
+	// not see it. Set it before View builds.
+	Sample bool
 
 	refocus, wasTypewriter bool
 	linkPress              int
@@ -286,6 +291,16 @@ func (v *View) View() ui.Element {
 		}
 	})
 	root := ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill))
+	ui.Effect(func() {
+		v.active = v.ctx.WindowActive().Get()
+		v.repaint()
+	})
+	if v.Sample {
+		root.IgnoreInput(true).AccessHidden(true).Children(func() {
+			v.el = ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(v.paint)
+		})
+		return root
+	}
 	root.Children(func() {
 		v.el = ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Cursor(style.CursorText)).
 			Role(ui.RoleTextField).Label("文稿").FocusRing(false).
@@ -320,10 +335,6 @@ func (v *View) View() ui.Element {
 		v.overlays()
 	})
 	v.linkEditor()
-	ui.Effect(func() {
-		v.active = v.ctx.WindowActive().Get()
-		v.repaint()
-	})
 	return root
 }
 
@@ -405,7 +416,7 @@ func (v *View) focus(in bool) {
 }
 
 func (v *View) updateFocus() {
-	focused := v.hasFocus && v.active
+	focused := (v.hasFocus || v.Sample) && v.active
 	if focused != v.focused {
 		v.activity = v.now
 	}
