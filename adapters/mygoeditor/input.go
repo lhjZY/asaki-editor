@@ -93,8 +93,11 @@ func (v *View) scrollBy(ev ui.ScrollEvent) bool {
 		}
 		v.goal += ev.DY
 	}
-	v.goal = max(0, min(v.goal, v.layout.height+2*v.top-v.height))
-	if direct {
+	limit := max(0, v.layout.height+2*v.top-v.height)
+	v.goal = max(0, min(v.goal, limit))
+	// A page outside its range, as typewriter mode turned off leaves it,
+	// eases back into it.
+	if direct && v.scroll >= 0 && v.scroll <= limit {
 		v.wheel.Step(v.goal, v.now, 0, false)
 	}
 	v.syncOverlay()

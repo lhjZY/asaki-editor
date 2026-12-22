@@ -83,3 +83,28 @@ func TestShiftKeepsTheMotion(t *testing.T) {
 		t.Fatal(g.Target())
 	}
 }
+
+// Settling at rest moves only what is outside the range; on its way, a
+// glide coasts ahead at its speed instead of finishing or stopping short.
+func TestGlideSettles(t *testing.T) {
+	now := time.Unix(10, 0)
+	var g Glide
+	if g.Settle(50, 0, 100, now); g.Moving() {
+		t.Fatal("moved within its range")
+	}
+	if g.Settle(-80, 0, 100, now); !g.Moving() || g.Target() != 0 {
+		t.Fatal("did not go back in", g.Target())
+	}
+	g = Glide{}
+	g.To(0, 1000, now)
+	now = now.Add(48 * time.Millisecond)
+	before, _ := g.Step(0, now, true)
+	_, speed, _ := g.at(now)
+	g.Settle(before, 0, 600, now)
+	if p, v, _ := g.at(now); abs(p-before) > 0.01 || abs(v-speed) > 1 {
+		t.Fatalf("at %v and %v a second, from %v and %v", p, v, before, speed)
+	}
+	if g.Target() <= before || g.Target() > 600 {
+		t.Fatal("coasts to", g.Target())
+	}
+}

@@ -137,6 +137,11 @@ type View struct {
 	// glide moves the page as it follows the caret; the wheel moves it
 	// for the hand. One of them owns the offset at a time.
 	glide motion.Glide
+	// placedTop is the room above the first line as last laid out. astray
+	// is set while the page, its room changed under it by typewriter mode,
+	// glides back from outside its range.
+	placedTop float32
+	astray    bool
 	// glanced is set by a pointer gesture: as in Incipit, where the
 	// pointer reaches is in view, so the page neither reveals nor
 	// recentres the caret until the next edit or keyboard move.
@@ -188,7 +193,7 @@ func (v *View) topMargin() float32 {
 }
 
 // ScrollOffset is how far the text is scrolled, in DIPs from the top.
-func (v *View) ScrollOffset() float32 { return v.scroll }
+func (v *View) ScrollOffset() float32 { return max(0, v.scroll) }
 
 // SetScrollOffset scrolls the text to y, as a host restoring where the
 // reader was; the caret stays where it is. The view keeps the offset
@@ -442,6 +447,29 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 		v.top = max(0, (height-line)/2)
 	}
 	limit := max(0, v.layout.height+2*v.top-height)
+	// The room above the text changes at once and the page with it, so the
+	// text stays where it is on screen and glides from there. That may
+	// leave the page outside its range until it has landed.
+	if modeChanged && !resized {
+		d := v.top - v.placedTop
+		v.scroll += d
+		v.goal += d
+		v.wheel.Shift(d)
+		v.glide.Shift(d)
+		v.astray = true
+	}
+	v.placedTop = v.top
+	animate := v.effective.Scroll && !v.mark.active
+	// Turned off, as in Incipit, typewriter mode leaves the text where it
+	// is: a glide under way coasts to rest, and the page returns into its
+	// range where it is outside it.
+	if modeChanged && !center && !resized && !changed && !v.follow && !v.mark.active {
+		modeChanged = false
+		v.glide.Settle(v.scroll, 0, limit, v.now)
+		if v.goal = v.scroll; v.glide.Moving() {
+			v.goal = v.glide.Target()
+		}
+	}
 	v.goal = min(limit, max(0, v.goal))
 	// An edit, a keyboard move, a resize or a change of mode ends a glance.
 	// An input method composing after one keeps its line in view and no
@@ -454,7 +482,6 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 	}
 	// While dragging, the pointer owns scrolling (see edgeScroll); following
 	// the caret would run away with a selection that tracks the pointer.
-	animate := v.effective.Scroll && !v.mark.active
 	if !v.manualScroll && !v.dragging && (!v.glanced && (changed || v.moving && !v.scrolling) || v.follow || resized || modeChanged || v.mark.active) {
 		v.follow = false
 		target := min(limit, caret.Y+(caret.H-line)/2)
@@ -479,8 +506,9 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 		// one key to the next. Moving a line at once while the caret glides
 		// in text coordinates would throw the caret against its travel on
 		// screen. An input method, a resize, motion turned off and a jump
-		// of more than a screen still land at once.
-		if !animate || resized || abs(target-v.scroll) > height {
+		// of more than a screen still land at once, but for typewriter mode
+		// turning on, which glides however far the caret is.
+		if !animate || resized || abs(target-v.scroll) > height && !modeChanged {
 			v.glide.Cancel()
 			v.wheel.Step(target, v.now, 0, false)
 		} else if target != v.scroll || v.glide.Moving() {
@@ -491,14 +519,18 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 		v.scroll, v.scrolling = v.glide.Step(v.scroll, v.now, animate)
 		v.wheel.Step(v.scroll, v.now, 0, false)
 		// A glide back into a text grown shorter starts past its end.
-		v.scroll = max(0, v.scroll)
+		if !v.astray {
+			v.scroll = max(0, v.scroll)
+		}
 		if !v.scrolling {
-			v.scroll = min(v.scroll, limit)
+			v.scroll, v.astray = max(0, min(v.scroll, limit)), false
 		}
 		return sel, caret
 	}
 	v.scroll, v.scrolling = v.wheel.Step(v.goal, v.now, motion.ScrollDuration, animate)
-	v.scroll = max(0, min(v.scroll, limit))
+	if v.astray = v.astray && v.scrolling; !v.astray {
+		v.scroll = max(0, min(v.scroll, limit))
+	}
 	return sel, caret
 }
 

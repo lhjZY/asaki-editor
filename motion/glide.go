@@ -71,6 +71,20 @@ func (g *Glide) To(current, target float32, now time.Time) {
 	*g = Glide{moving: true, to: target, lead: lead, carry: carry, started: now}
 }
 
+// Settle glides to where the page's speed would carry it, kept within low
+// and high, as its destination stops applying: from rest it moves only
+// into them.
+func (g *Glide) Settle(current, low, high float32, now time.Time) {
+	position, velocity := current, float32(0)
+	if g.moving {
+		position, velocity, _ = g.at(now)
+	}
+	target := max(low, min(position+velocity/glideRate, high))
+	if g.moving || target != current {
+		g.To(position, target, now)
+	}
+}
+
 // Step is the glide's position at now and whether it still moves; with
 // animate false it lands at once. A glide at rest returns current.
 func (g *Glide) Step(current float32, now time.Time, animate bool) (float32, bool) {
