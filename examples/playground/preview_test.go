@@ -138,6 +138,60 @@ func TestMarkdownPreview(t *testing.T) {
 	capture("debug")
 }
 
+// TestImagePreview renders pictures as read, missing, selected, with the
+// caret beside one and with a drop under way, in light and dark.
+func TestImagePreview(t *testing.T) {
+	dir := os.Getenv("EDITOR_IMAGE_PREVIEW")
+	if dir == "" {
+		t.Skip("set EDITOR_IMAGE_PREVIEW to save pictures of pictures")
+	}
+	const text = "# 傍晚\n沿着河边走了一段。\n![河边的傍晚](media/evening.png)\n拍得还不错。\n![还没有同步的照片](media/missing.png)\n![](media/gone.png)\n回家。"
+	for _, dark := range []bool{false, true} {
+		v := newPlayground(text)
+		tt := ui.NewTester(v.view, 820, 980)
+		tt.SetDark(dark)
+		tt.Frame()
+		capture := func(name string) {
+			t.Helper()
+			if dark {
+				name += "-dark"
+			}
+			f, err := os.Create(filepath.Join(dir, name+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = png.Encode(f, tt.Image()); err != nil {
+				t.Fatal(err)
+			}
+			if err = f.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		capture("waiting")
+		// The view reads in the background; give it its time.
+		for range 200 {
+			time.Sleep(5 * time.Millisecond)
+			tt.Advance(16 * time.Millisecond)
+			tt.Frame()
+		}
+		capture("read")
+		at := strings.Index(text, "![河")
+		end := at + strings.Index(text[at:], "\n")
+		after := pointAt(t, v, end)
+		tt.ClickAt(ui.Point{X: after.X + 200, Y: after.Y - 100})
+		tt.Frame()
+		capture("selected")
+		tt.Key(0, ui.KeyRight)
+		tt.Advance(400 * time.Millisecond)
+		tt.Frame()
+		tt.Frame()
+		capture("after")
+		tt.DragFiles(ui.Point{X: 400, Y: after.Y + 20})
+		tt.Frame()
+		capture("drop")
+	}
+}
+
 func pointAt(t *testing.T, v *playground, offset int) ui.Point {
 	t.Helper()
 	index := v.Engine.UTF16Offset(offset)

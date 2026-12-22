@@ -13,7 +13,7 @@ import (
 	"github.com/lhjZY/asaki-editor/settings"
 )
 
-const markdownSample = "# 周末计划\n\n今天试试新的书写手感，顺便读一读 [Go 文档](https://go.dev/doc/)。\n\n- [x] 整理 **读书笔记**\n- [ ] 写一个小工具\n\n```go\nfunc greet(name string) string {\n    return \"你好，\" + name\n}\n```\n\n今天写计划"
+const markdownSample = "# 周末计划\n\n今天试试新的书写手感，顺便读一读 [Go 文档](https://go.dev/doc/)。\n\n![河边的傍晚](media/evening.png)\n\n- [x] 整理 **读书笔记**\n- [ ] 写一个小工具\n\n```go\nfunc greet(name string) string {\n    return \"你好，\" + name\n}\n```\n\n![还没有同步的照片](media/missing.png)\n\n今天写计划"
 
 func main() {
 	app := mygo.App
@@ -38,6 +38,8 @@ type playground struct {
 	config *ui.Signal[settings.Settings]
 	tick   *ui.Signal[int] // counts the view's updates, for the panel's text
 	recent []editor.Event
+	shelf  *shelf // the note's pictures
+	ctx    *ui.Context
 }
 
 func newPlayground(text string) *playground {
@@ -45,8 +47,10 @@ func newPlayground(text string) *playground {
 	e.Segmenter = segment
 	e.Select(e.Len(), e.Len())
 	e.Drain()
-	p := &playground{View: mygoeditor.New(e)}
+	p := &playground{View: mygoeditor.New(e), shelf: newShelf()}
 	p.OnEvent = p.event
+	p.OnImages = p.receive
+	p.SetImages(p.shelf.images())
 	return p
 }
 
@@ -77,6 +81,7 @@ func (p *playground) event(ev editor.Event) {
 
 // view is the window: the editor, and with ⌘D the panel beside it.
 func (p *playground) view() {
+	p.ctx = ui.Current()
 	p.debug = ui.NewSignal(false)
 	p.config = ui.NewSignal(p.Settings())
 	p.tick = ui.NewSignal(0)
