@@ -14,6 +14,9 @@ type Rules struct {
 	Pairs, Brackets, QuotePairs, SkipCloser, DeletePair bool
 	DeletionProtection, ProtectEmptyPair                bool
 	Renumber                                            bool
+	// Leave lets Leave and Return go out of and back into pairs, formats
+	// and links. GrowSelection has SelectScope take one scope at a time.
+	Leave, GrowSelection bool
 }
 
 func DefaultRules() Rules {
@@ -22,6 +25,7 @@ func DefaultRules() Rules {
 		Western: true, Symbols: true, Punctuation: true, Quotes: true,
 		Pairs: true, Brackets: true, QuotePairs: true, SkipCloser: true, DeletePair: true,
 		DeletionProtection: true, Renumber: true,
+		Leave: true, GrowSelection: true,
 	}
 }
 
