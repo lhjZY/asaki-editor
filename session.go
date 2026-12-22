@@ -69,6 +69,10 @@ func (e *Editor) Saved(version uint64) bool {
 // still fit. Read-only editors load too.
 func (e *Editor) Load(markdown string) {
 	old := e.Len()
+	if len(e.places) > 0 {
+		e.loadPlaces(e.Text(), markdown)
+	}
+	e.doc.draft = 0
 	e.CancelProtection()
 	e.closeStep()
 	e.doc.install(0, len(e.doc.lines), e.doc.split(markdown))

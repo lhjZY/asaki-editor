@@ -10,8 +10,9 @@ import (
 // Bullet, Ordered or CodeBlock. Task items count as Bullet; Line tells
 // them apart. A selection inside one fenced code block, its fences
 // included, reports CodeBlock. Blank lines of a selection over several
-// lines are passed over, as SetBlock leaves them. ok is false when the
-// lines differ, or when they reach in or out of a code block.
+// lines are passed over, as SetBlock leaves them, and so are pictures. ok
+// is false when the lines differ, when they reach in or out of a code
+// block, and when there is nothing but pictures.
 func (e *Editor) Block() (kind Kind, level int, ok bool) {
 	first, last := e.blockRows()
 	if _, _, code, ok := e.fenceAround(first, last); !ok {
@@ -19,7 +20,12 @@ func (e *Editor) Block() (kind Kind, level int, ok bool) {
 	} else if code {
 		return CodeBlock, 0, true
 	}
+	images := false
 	for i := first; i <= last; i++ {
+		if e.doc.image(i) {
+			images = true
+			continue
+		}
 		if first < last && e.blank(i) {
 			continue
 		}
@@ -28,6 +34,9 @@ func (e *Editor) Block() (kind Kind, level int, ok bool) {
 			return "", 0, false
 		}
 		kind, level = k, l
+	}
+	if kind == "" && images {
+		return "", 0, false
 	}
 	if kind == "" {
 		return Paragraph, 0, true
@@ -38,14 +47,27 @@ func (e *Editor) Block() (kind Kind, level int, ok bool) {
 // CanSetBlock reports whether SetBlock takes kind and level here: the
 // editor is writable, kind is Paragraph, Heading with a level from 1 to 6,
 // Quote, Bullet, Ordered or CodeBlock, and the selection does not reach in
-// or out of a code block. SetBlock may still leave the text as it is, as
+// or out of a code block. Pictures take no style: a selection of nothing
+// else is refused, and so is a code block around one. SetBlock may still leave the text as it is, as
 // when the lines already are such a list.
 func (e *Editor) CanSetBlock(kind Kind, level int) bool {
 	if e.ReadOnly || !blockKind(kind, level) {
 		return false
 	}
-	_, _, _, ok := e.fenceAround(e.blockRows())
-	return ok
+	first, last := e.blockRows()
+	_, _, code, ok := e.fenceAround(first, last)
+	if !ok || code {
+		return ok
+	}
+	images, text := false, false
+	for i := first; i <= last; i++ {
+		if e.doc.image(i) {
+			images = true
+		} else if !e.blank(i) {
+			text = true
+		}
+	}
+	return !images || text && kind != CodeBlock
 }
 
 // SetBlock gives every line the selection touches, or the caret's line,
@@ -53,7 +75,8 @@ func (e *Editor) CanSetBlock(kind Kind, level int) bool {
 // line prefixes change: a heading's #s, a quote's >, a list marker with
 // its task box. Lists keep each line's indent and number 1., 2., 3. on
 // from an ordered item right above; the other kinds drop it. Blank lines
-// of a selection over several lines stay blank.
+// of a selection over several lines stay blank, and pictures stay as they
+// are.
 //
 // Applying a heading of the same level, a quote or a code block to lines
 // that all have it makes them paragraphs again, as Incipit does. A list
@@ -92,7 +115,7 @@ func (e *Editor) SetBlock(kind Kind, level int) bool {
 	counter := e.orderedStart(first)
 	for i := first; i <= last; i++ {
 		body := e.doc.lines[i].body()
-		if first < last && e.blank(i) {
+		if first < last && e.blank(i) || e.doc.image(i) {
 			out = append(out, rowText{i, body})
 			continue
 		}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+	"weak"
 )
 
 // Selection retains direction. Bounds returns a half-open range.
@@ -76,6 +77,9 @@ type Editor struct {
 	focused  bool
 	session
 	lineLog lineLog
+	// places are what hosts hold; a place let go of drops out.
+	places []weak.Pointer[Place]
+	loaded string // Document as the last event or place knew it
 }
 
 func New(markdown string) *Editor {
@@ -101,6 +105,7 @@ func (e *Editor) Select(anchor, head int) bool {
 		e.CancelProtection()
 		e.closeStep()
 		e.sel = next
+		e.settleDraft(false)
 		e.emit(Event{Kind: SelectionChanged})
 	}
 	return true
@@ -129,6 +134,7 @@ func (e *Editor) Move(direction int, extend bool) {
 
 func (e *Editor) emit(ev Event) {
 	ev.Document, ev.Version, ev.Selection = e.Document, e.version, e.sel
+	e.loaded = e.Document
 	e.events = append(e.events, ev)
 	if e.Notify != nil {
 		e.Notify()
@@ -173,6 +179,17 @@ func (e *Editor) replace(a, b int, text, source string, sel Selection, raw *type
 	d := &e.doc
 	i, x := d.locate(a)
 	j, y := d.locate(b)
+	// A picture beside the edit keeps its line to itself.
+	if lead, trail := e.apart(i, x, j, y, text); lead != "" || trail != "" {
+		if text != "" {
+			sel.Anchor += len(lead)
+			sel.Head += len(lead)
+		}
+		text = lead + text + trail
+		if raw != nil {
+			raw = &typedText{lead + raw.text + trail, raw.caret + len(lead)}
+		}
+	}
 	if d.slice(a, b) == text {
 		e.Select(sel.Anchor, sel.Head)
 		return false
@@ -213,9 +230,11 @@ func (e *Editor) apply(c change, source string) {
 	end := e.doc.start(c.first+len(c.before)) - c.suffix
 	newText := join(c.after)
 	insert := newText[c.prefix : len(newText)-c.suffix]
+	e.movePlaces(start, end, len(insert), c.first, len(c.before))
 	reparsed := e.doc.install(c.first, len(c.before), c.after)
 	prev := e.sel
 	e.sel = c.newSel
+	e.settleDraft(true)
 	// Edits can combine formerly separate characters into one grapheme.
 	for _, p := range []*int{&e.sel.Anchor, &e.sel.Head} {
 		if !e.doc.boundary(*p) {

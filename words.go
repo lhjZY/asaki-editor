@@ -92,6 +92,9 @@ func (e *Editor) WordAt(off int) (int, int) {
 	off = min(e.Len(), max(0, off))
 	i, x := e.doc.locate(off)
 	start := off - x
+	if e.doc.image(i) {
+		return start, start + len(e.doc.lines[i].body())
+	}
 	ps := e.pieces(e.doc.lines[i].body())
 	if len(ps) == 0 {
 		return off, off
@@ -119,6 +122,9 @@ func (e *Editor) WordStep(off, dir int) int {
 	target := start
 	if dir > 0 {
 		target = start + len(body)
+	}
+	if e.doc.image(i) {
+		return target
 	}
 	for _, p := range e.pieces(body) {
 		if !p.word {
@@ -167,6 +173,9 @@ func (e *Editor) Erase(to int) bool {
 	}
 	e.closeStep()
 	ok := e.replace(a, b, "", "erase", Selection{a, a}, nil)
+	if !ok && !e.ReadOnly && to > a {
+		e.Select(to, to) // up to a picture, as Delete
+	}
 	e.closeStep()
 	return ok
 }

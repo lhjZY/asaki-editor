@@ -84,21 +84,30 @@ func (e *Editor) Commit(a, b int, input string) bool {
 				return e.Select(a+1, a+1)
 			}
 		}
+		// The parenthesis that ends a picture written by hand.
+		if span, ok := parseImage(e.doc.lines[i].body()); ok && e.doc.lines[i].id == e.doc.draft && x == span.To-1 {
+			return e.Select(a+1, a+1)
+		}
 	}
-	if i != j || strings.ContainsAny(input, "\r\n") || e.literalAt(i, x) {
+	// Beside a picture, or over one, the text starts a line of its own.
+	image := e.doc.image(i)
+	if i != j || strings.ContainsAny(input, "\r\n") || !image && e.literalAt(i, x) {
 		pos := a + len(input)
 		return e.replace(a, b, input, "type", Selection{pos, pos}, nil)
 	}
 	text := e.doc.lines[i].body()
-	before, after := text[:x], text[y:]
+	before, rest, after := text[:x], text[x:], text[y:]
+	if image {
+		before, rest, after = "", "", ""
+	}
 	rules := e.Rules
 	typed := input
 	if utf8.RuneCountInString(input) == 1 {
 		r, _ := utf8.DecodeRuneInString(input)
 		// A wrapped selection is the context a bracket opens onto.
-		shaped := rules.shape(r, before, text[x:])
+		shaped := rules.shape(r, before, rest)
 		input = string(shaped)
-		if rules.Pairs {
+		if rules.Pairs && (!image || a == b) {
 			if done, ok := e.pair(a, b, typed, shaped, before, after); ok {
 				return done
 			}
@@ -279,6 +288,14 @@ func (e *Editor) Delete() bool {
 	a, b := e.sel.Bounds()
 	if a == b {
 		b = e.doc.step(b, 1)
+		if ok := e.replace(a, b, "", "delete", Selection{a, a}, nil); ok || e.ReadOnly {
+			return ok
+		}
+		// Text and a picture never share a line: the caret goes over to
+		// the picture, or from it to the text, as Backspace does the other
+		// way.
+		e.Select(b, b)
+		return false
 	}
 	return e.replace(a, b, "", "delete", Selection{a, a}, nil)
 }

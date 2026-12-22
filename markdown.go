@@ -29,6 +29,10 @@ const (
 	// Escape is a backslash before ASCII punctuation: the punctuation
 	// shows as written and the backslash hides like a marker.
 	Escape Kind = "escape"
+	// ImageLine is a line holding one picture, ![alt](address), once
+	// SetImages turned pictures on. Its only span covers the picture, with
+	// the description as its text and the address as its URL.
+	ImageLine Kind = "image"
 )
 
 // Span positions are UTF-8 bytes relative to the line. From:To includes
@@ -98,7 +102,13 @@ func (d *document) reparse(first, end int) int {
 		if i >= end && d.parsed[i].inFence == fenced {
 			break
 		}
-		p := parseLine(d.lines[i].body(), fenced)
+		text := d.lines[i].body()
+		p := parseLine(text, fenced)
+		if d.images && p.kind == Paragraph && d.lines[i].id != d.draft {
+			if span, ok := parseImage(text); ok {
+				p.kind, p.spans = ImageLine, []Span{span}
+			}
+		}
 		d.parsed[i] = p
 		fenced = p.outFence
 	}
@@ -314,11 +324,21 @@ func link(text string, i, to int) (Span, bool) {
 		return Span{}, false
 	}
 	end := i + 1 + close
+	stop, ok := target(text, end+2, to)
+	if !ok {
+		return Span{}, false
+	}
+	return Span{Link, i, i + 1, end, stop + 1, text[end+2 : stop]}, true
+}
+
+// target reads the address after ]( at from and returns where the
+// parenthesis that closes it is.
+func target(text string, from, to int) (int, bool) {
 	depth := 0
-	for j := end + 2; j < to; j++ {
+	for j := from; j < to; j++ {
 		switch text[j] {
 		case ' ', '\t':
-			return Span{}, false
+			return 0, false
 		case '(':
 			depth++
 		case ')':
@@ -326,13 +346,10 @@ func link(text string, i, to int) (Span, bool) {
 				depth--
 				continue
 			}
-			if j == end+2 {
-				return Span{}, false
-			}
-			return Span{Link, i, i + 1, end, j + 1, text[end+2 : j]}, true
+			return j, j > from
 		}
 	}
-	return Span{}, false
+	return 0, false
 }
 
 // balanced reports whether the parentheses of s pair up in order.
@@ -384,7 +401,7 @@ func (e *Editor) formatEdit(kind Kind) (formatEdit, bool) {
 	i, x := e.doc.locate(a)
 	j, y := e.doc.locate(b)
 	p := e.doc.parsed[i]
-	if a == b || i != j || p.inFence || p.outFence || x < p.prefix {
+	if a == b || i != j || p.inFence || p.outFence || p.kind == ImageLine || x < p.prefix {
 		return formatEdit{}, false
 	}
 	base := a - x
@@ -491,7 +508,7 @@ func (e *Editor) LinkDraft() (LinkDraft, bool) {
 	i, x := e.doc.locate(a)
 	j, y := e.doc.locate(b)
 	p := e.doc.parsed[i]
-	if i != j || p.inFence || p.outFence || x < p.prefix {
+	if i != j || p.inFence || p.outFence || p.kind == ImageLine || x < p.prefix {
 		return LinkDraft{}, false
 	}
 	for _, s := range p.spans {

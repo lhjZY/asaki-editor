@@ -41,6 +41,8 @@ type document struct {
 	// must not re-index every subsequent line.
 	lengths []lengths
 	parsed  []syntax
+	images  bool   // lines that hold only a picture are ImageLine
+	draft   uint64 // the line that stays text while the caret is inside it
 }
 
 func (d *document) split(s string) []line {
@@ -152,6 +154,15 @@ func (d *document) step(off, dir int) int {
 	if dir > 0 && x == len(s) {
 		return off
 	}
+	if body := len(d.lines[i].body()); d.image(i) {
+		// A picture is one step across.
+		if dir < 0 {
+			return off - x
+		}
+		if x < body {
+			return off - x + body
+		}
+	}
 	at := 0
 	for len(s) > 0 {
 		cluster, rest, _, _ := uniseg.FirstGraphemeClusterInString(s, -1)
@@ -175,6 +186,9 @@ func (d *document) boundary(off int) bool {
 	s := d.lines[i].raw
 	if x == 0 || x == len(s) {
 		return true
+	}
+	if d.image(i) {
+		return x == len(d.lines[i].body())
 	}
 	if !utf8.RuneStart(s[x]) {
 		return false

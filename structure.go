@@ -11,6 +11,10 @@ func (e *Editor) Enter() bool {
 	a, b := e.sel.Bounds()
 	i, x := e.doc.locate(a)
 	l := e.Line(i)
+	if l.Kind == ImageLine && x == 0 && b == a+len(l.Text) {
+		// A selected picture stays, and a line opens below it.
+		a, x = b, len(l.Text)
+	}
 	ending := l.Ending
 	if ending == "" {
 		ending = "\n"
