@@ -14,7 +14,7 @@
 | 西文标点间距 | 在英文正文中连续键入逗号和下一个单词 | 按上下文补齐必要空格，已有空格不重复 |
 | 撇号与引号内标点 | `can't` | `can’t`，句末标点与闭引号的位置按语境处理 |
 
-行为参考 [CJK 策略](../../../asaki-notes/incipit/internal/editor/policies/cjk/cjk.go)、[排印策略](../../../asaki-notes/incipit/internal/editor/policies/typography/typography.go)和[撤销命令](../../../asaki-notes/incipit/internal/editor/policies/history/history.go)。
+行为参考 [CJK 策略](../../../../mado/incipit/internal/editor/policies/cjk/cjk.go)、[排印策略](../../../../mado/incipit/internal/editor/policies/typography/typography.go)和[撤销命令](../../../../mado/incipit/internal/editor/policies/history/history.go)。
 
 ### 上下文判断
 
@@ -63,7 +63,7 @@
 
 ## D12 写作设置
 
-已确认删除保护、中日韩排版、西文排版分别可配置。参考 Incipit 的[删除策略](../../../asaki-notes/incipit/internal/editor/policies/deletion/deletion.go)与[配对策略](../../../asaki-notes/incipit/internal/editor/policies/pairs/pairs.go)。现有 Asaki 已有[写作设置](../../app-go/ui/settings/editor.go)和[规则存储](../../app-go/writing/rules.go)。下面是新组件接入建议，旧配置迁移方式尚未定案。
+已确认删除保护、中日韩排版、西文排版分别可配置。参考 Incipit 的[删除策略](../../../../mado/incipit/internal/editor/policies/deletion/deletion.go)与[配对策略](../../../../mado/incipit/internal/editor/policies/pairs/pairs.go)。现有 Asaki 已有[写作设置](../../app-go/ui/settings/editor.go)和[规则存储](../../app-go/writing/rules.go)。下面是新组件接入建议，旧配置迁移方式尚未定案。
 
 | 设置分组 | 总开关 | 组内项目 |
 | --- | --- | --- |
@@ -111,5 +111,5 @@
 
 | 参考实现 | 独立演示中的建议动作 | 验收观察 |
 | --- | --- | --- |
-| [括号与引号](../../../asaki-notes/incipit/internal/editor/policies/pairs/pairs.go) | 输入左括号，在中间输入内容，再输入右括号 | 补齐右侧，输入已有闭合符时跨过去，不能重复 |
-| [列表](../../../asaki-notes/incipit/internal/editor/policies/lists/lists.go) | 在空项回车 | 空项退一级，最外层回到正文。建议引用采用类似操作 |
+| [括号与引号](../../../../mado/incipit/internal/editor/policies/pairs/pairs.go) | 输入左括号，在中间输入内容，再输入右括号 | 补齐右侧，输入已有闭合符时跨过去，不能重复 |
+| [列表](../../../../mado/incipit/internal/editor/policies/lists/lists.go) | 在空项回车 | 空项退一级，最外层回到正文。建议引用采用类似操作 |
