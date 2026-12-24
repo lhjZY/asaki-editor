@@ -86,3 +86,46 @@ func TestCancelledComposition(t *testing.T) {
 		t.Fatalf("%q %q", v.Engine.Text(), v.Display())
 	}
 }
+
+// A format turned on with nothing selected waits through a composition:
+// the preview shows in it, cancelling keeps it, and what is picked goes in
+// with its markers as one step.
+func TestCompositionTakesArmedFormat(t *testing.T) {
+	const s = "今日后"
+	v, tt := newTester(t, s, 700, 400)
+	at := len("今日")
+	v.Engine.Select(at, at)
+	tt.Frame()
+	tt.Key(ui.Cmd, ui.KeyB)
+	tt.Frame()
+	if got := v.Engine.Formats(); len(got) != 1 || got[0] != editor.Strong || v.Engine.Text() != s {
+		t.Fatal(got, v.Engine.Text())
+	}
+	plain := v.layout.rows[0].text
+	tt.Compose("jihua", 5)
+	tt.Frame()
+	if m := v.mark; !m.armed || m.formats[0] != editor.Strong || v.layout.rows[0].text == plain {
+		t.Fatal("preview is not bold", m)
+	}
+	tt.Compose("", 0)
+	tt.Frame()
+	if _, ok := v.Engine.Pending(); !ok || v.Engine.Text() != s {
+		t.Fatal("cancelling dropped the format")
+	}
+	tt.Compose("jihua", 5)
+	tt.Frame()
+	tt.Type("计划")
+	tt.Compose("an", 2)
+	tt.Type("案")
+	tt.Key(ui.Cmd, ui.KeyB)
+	tt.Type("的")
+	tt.Frame()
+	if v.Engine.Text() != "今日**计划案**的后" {
+		t.Fatal(v.Engine.Text())
+	}
+	// Caret and candidate window agree after the markers appear.
+	sel := v.Selection()
+	if _, _, ok := v.BoundsForRange(sel.Range); !ok {
+		t.Fatal("no bounds")
+	}
+}

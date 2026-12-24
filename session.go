@@ -73,6 +73,7 @@ func (e *Editor) Load(markdown string) {
 		e.loadPlaces(e.Text(), markdown)
 	}
 	e.doc.draft = 0
+	e.armed = armed{}
 	e.CancelProtection()
 	e.closeStep()
 	e.doc.install(0, len(e.doc.lines), e.doc.split(markdown))
@@ -115,25 +116,3 @@ func (e *Editor) SetFocused(focused bool) {
 
 // Focused is the focus last given to SetFocused.
 func (e *Editor) Focused() bool { return e.focused }
-
-// Formats lists the inline formats around the selection, outermost first:
-// those whose text holds the whole selection, or the caret, on one line.
-// A toolbar shows these as on.
-func (e *Editor) Formats() []Kind {
-	a, b := e.sel.Bounds()
-	i, x := e.doc.locate(a)
-	j, y := e.doc.locate(b)
-	if i != j {
-		return nil
-	}
-	var out []Kind
-	for _, s := range e.doc.parsed[i].spans {
-		switch s.Kind {
-		case Strong, Emphasis, InlineCode, Strike, Link:
-			if x >= s.Content && y <= s.End {
-				out = append(out, s.Kind)
-			}
-		}
-	}
-	return out
-}

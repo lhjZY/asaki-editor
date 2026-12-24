@@ -274,16 +274,22 @@ func TestMoreActionsAndCrossLineSelection(t *testing.T) {
 	tt := ui.NewTester(v.host, 700, 500)
 	tt.Frame()
 	a, b := pointAt(t, v, 0), pointAt(t, v, v.Engine.Len())
-	tt.Press(ui.Point{X: a.X, Y: a.Y}, 0)
-	tt.MoveTo(ui.Point{X: b.X, Y: b.Y})
-	tt.Release(ui.Point{X: b.X, Y: b.Y})
-	tt.Frame()
+	drag := func() {
+		tt.Press(ui.Point{X: a.X, Y: a.Y}, 0)
+		tt.MoveTo(ui.Point{X: b.X, Y: b.Y})
+		tt.Release(ui.Point{X: b.X, Y: b.Y})
+		tt.Frame()
+	}
+	drag()
 	if err := tt.Click("粗体"); err != nil {
 		t.Fatal(err)
 	}
-	if v.Engine.Version() != 0 {
-		t.Fatal("partial format")
+	if v.Engine.Version() != 1 || v.Engine.Text() != "**第一行**\n**第二行**" {
+		t.Fatal("format over lines", v.Engine.Text())
 	}
+	v.Engine.Undo()
+	tt.Frame()
+	drag()
 	if err := tt.Click("更多"); err != nil {
 		t.Fatal(err)
 	}

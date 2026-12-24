@@ -313,6 +313,16 @@ GOWORK=off go test -run 'LongNoteBudget|SplicedRows' -v .
 - [x] 设置的默认值、旧数据缺省、越界收回和往返。
 - [ ] 在真实窗口中连续输入中文，体会默认间隔是否合适。
 
+## 行内格式
+
+规则见[行内格式](markdown-editing.md#行内格式)。2026-12-24 在 macOS arm64 验证。用例在 [formats_test.go](../formats_test.go) 和 [ime_test.go](../adapters/mygoeditor/ime_test.go)。
+
+- [x] 光标处的开关、嵌套、在格式的开头、中间和末尾关掉、空格、括号、退格、撤销，移动光标和重新载入后忘记。
+- [x] 多行、首尾空格、部分选中、跨过其他格式、链接文字和行内代码的选区，结果、选区和一次撤销。
+- [x] 三千组随机的开关、选择和键入：开关不改变读到的文字，撤销回到原文。
+- [x] 组字预览带格式，取消后仍记住，确认后一次提交。
+- [ ] 在真实窗口中用拼音输入法试用。
+
 ## 按键提示
 
 规则见 [D33](markdown-editing.md#按键提示)。2026-12-22 在 macOS arm64 验证。内核用例在 [scopes_test.go](../scopes_test.go)，控件用例在 [guides_test.go](../adapters/mygoeditor/guides_test.go)。

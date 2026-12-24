@@ -93,14 +93,13 @@ func TestStrikeToggle(t *testing.T) {
 		t.Fatalf("%q", e.Text())
 	}
 
-	// Not inside code, across a marker, over a ~~ or in a read-only editor.
+	// Not within code, over a ~~, over blank space or in a read-only editor.
 	for _, c := range []struct {
 		text, sel string
 	}{
-		{"`代码`", "代码"},
-		{"~~删除~~", "~~删"},
+		{"`代码`", "代"},
 		{"a~~b", "a~~b"},
-		{" a", " a"},
+		{"a  b", "  "},
 	} {
 		e := editor.New(c.text)
 		i := strings.Index(c.text, c.sel)

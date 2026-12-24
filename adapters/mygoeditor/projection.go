@@ -67,11 +67,20 @@ type preedit struct {
 	from, to int
 	text     string
 	active   bool
+	// armed has the text show in formats of its own, those Toggle set for
+	// what is typed at the caret, and not in the ones around it.
+	armed   bool
+	formats [4]editor.Kind
 }
 
 func (v *View) shape(width float32) {
 	from, to, preview, composing := v.Preedit()
-	mark := preedit{from, to, preview, composing}
+	mark := preedit{from: from, to: to, text: preview, active: composing}
+	if composing {
+		var kinds []editor.Kind
+		kinds, mark.armed = v.Engine.Pending()
+		copy(mark.formats[:], kinds)
+	}
 	head := v.Engine.Selection().Head
 	if v.dragging {
 		head = v.dragHead
@@ -495,6 +504,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		}
 		units += count
 	}
+	typo := t
 	add := func(t string, k look, hide, opening bool) {
 		start := offset
 		offset += len(t)
@@ -505,8 +515,11 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		a, b := max(0, mark.from-start), min(len(t), mark.to-start)
 		emit(t[:a], k, hide, opening)
 		if start <= mark.from && mark.text != "" {
-			if k.objectWidth > 0 {
+			if k.objectWidth > 0 || mark.armed {
 				k = base
+			}
+			for _, kind := range mark.formats {
+				k = styled(k, kind, th, typo)
 			}
 			k.ink = style.Color{}
 			emit(mark.text, k, false, false)

@@ -79,7 +79,9 @@
 | `Load(markdown)` | 整体换入外部内容，例如磁盘上的文件被改动后重新载入。清空撤销历史，算作已保存，此前任何版本的保存回执都不再被接受（`Saved` 返回 false，不改变保存状态），发出一次来源为 `load` 的 `Changed`，选区按原偏移收回新文本范围内。是否覆盖本地修改由宿主先用 `Modified` 判断 |
 | `ReadOnly` | 拒绝键入、粘贴、格式、撤销与重做；选区、复制和 `Load` 照常可用 |
 | `LinesSince(version)` | 告诉界面某个版本之后哪些行变了：当时的第 `first` 起 `old` 行，现在是第 `first` 起 `now` 行，其余行的标识、文字和语法都不变，范围之后的行整体移动。跨过 `Load` 或落后太多（约 128 至 256 次修改）时 `ok` 为 false，需要重排全部行。见 [lines.go](../lines.go) |
-| `Formats()` | 选区（或光标）所在的行内格式，由外到内，供工具栏显示按下状态。删除线报 `Strike` |
+| `Formats()` | 选中的文字共同的行内格式，或在光标处键入的文字将带的格式，由外到内，供工具栏显示按下状态。删除线报 `Strike` |
+| `CanToggle(kind)` / `Toggle(kind)` | [行内格式](markdown-editing.md#行内格式)能否使用、开或关。没有选中文字时不改正文，发出 `SelectionChanged`，因为 `Formats` 的结果变了 |
+| `Pending()` | 光标处键入的文字将带的格式，与周围不同时 `ok` 为 true。界面据此显示组字预览 |
 | `Leave()` / `Return()` | 跳出光标所在的成对符号、格式或链接，或回到刚结束的范围内。没有可跳出的范围时返回 false，由调用方决定按键另作何用。`Rules.Leave` 关闭时总是返回 false |
 | `SelectScope()` | 把选区扩大一层，`Rules.GrowSelection` 关闭时直接选中全文 |
 | `Guides()` | 预告当前位置上按键的作用：命令、光标将到的位置，或将选中的范围。只读，不改变任何状态。规则见[按键提示](markdown-editing.md#按键提示)，实现在 [guides.go](../guides.go) |

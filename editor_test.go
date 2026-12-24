@@ -419,7 +419,7 @@ func TestLinkCommandsAndProtectedRanges(t *testing.T) {
 	if e.Selection() != before || e.Text() != doc {
 		t.Fatal("unlink undo")
 	}
-	for _, s := range []editor.Selection{{0, e.Len()}, {e.Line(1).Start + 1, e.Line(1).Start + len("`代码")}} {
+	for _, s := range []editor.Selection{{e.Line(1).Start + 1, e.Line(1).Start + len("`代")}} {
 		e.Select(s.Anchor, s.Head)
 		if e.CanToggle(editor.Strong) || e.SetLink("无效", "url") || e.Text() != doc {
 			t.Fatal("protected selection")
@@ -489,9 +489,9 @@ func TestToggleNests(t *testing.T) {
 	if !e.Toggle(editor.Emphasis) || e.Text() != s {
 		t.Fatalf("toggle off: %q", e.Text())
 	}
-	// A selection across a marker cannot be formatted.
+	// A selection from a marker on covers the text after it.
 	e.Select(0, len("**粗体"))
-	if e.CanToggle(editor.Emphasis) {
-		t.Fatal("crossed a marker")
+	if !e.Toggle(editor.Emphasis) || e.Text() != "***粗体*中的斜体**" {
+		t.Fatalf("across a marker: %q", e.Text())
 	}
 }

@@ -85,6 +85,8 @@ func (e *Editor) Commit(a, b int, input string) bool {
 	if input == "" {
 		return e.replace(a, b, "", "type", Selection{a, a}, nil)
 	}
+	e.shaping = e.formatsFor(a, b, input)
+	defer func() { e.shaping = nil }()
 	i, x := e.doc.locate(a)
 	j, y := e.doc.locate(b)
 	if input == ")" && a == b && e.Rules.Pairs && e.Rules.SkipCloser {
@@ -102,7 +104,7 @@ func (e *Editor) Commit(a, b int, input string) bool {
 	image := e.doc.image(i)
 	if i != j || strings.ContainsAny(input, "\r\n") || !image && e.literalAt(i, x) {
 		pos := a + len(input)
-		return e.replace(a, b, input, "type", Selection{pos, pos}, nil)
+		return e.enter(a, b, input, "type", Selection{pos, pos}, nil)
 	}
 	text := e.doc.lines[i].body()
 	before, rest, after := text[:x], text[x:], text[y:]
@@ -208,7 +210,7 @@ func (e *Editor) Commit(a, b int, input string) bool {
 	if rules.CJK && rules.Spacing && (cjk(prev) && latin(next) || latin(prev) && cjk(next)) {
 		out.WriteByte(' ')
 	}
-	return e.replace(a, b, out.String(), "type", Selection{pos, pos}, &typedText{raw, a + len(raw)})
+	return e.enter(a, b, out.String(), "type", Selection{pos, pos}, &typedText{raw, a + len(raw)})
 }
 
 // pair inserts both halves of a bracket or quote, or steps over a closing
@@ -243,7 +245,7 @@ func (e *Editor) pair(a, b int, typed string, r rune, before, after string) (don
 		}
 		raw = &typedText{t, a + len(typed)}
 	}
-	return e.replace(a, b, input+inner+string(mate), "pair", sel, raw), true
+	return e.enter(a, b, input+inner+string(mate), "pair", sel, raw), true
 }
 
 func (e *Editor) Paste(text string) bool {
@@ -290,7 +292,7 @@ func (e *Editor) Backspace() bool {
 			}
 		}
 	}
-	return e.replace(a, b, "", "backspace", Selection{a, a}, nil)
+	return e.erase(a, b)
 }
 
 func (e *Editor) Delete() bool {

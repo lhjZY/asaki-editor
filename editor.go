@@ -75,6 +75,10 @@ type Editor struct {
 	// Load still work.
 	ReadOnly bool
 	focused  bool
+	// armed is what the caret's next text takes, see formats.go; shaping
+	// is that for the input being taken.
+	armed   armed
+	shaping *formatSet
 	session
 	lineLog lineLog
 	// places are what hosts hold; a place let go of drops out.
@@ -104,6 +108,7 @@ func (e *Editor) Select(anchor, head int) bool {
 	if next != e.sel {
 		e.CancelProtection()
 		e.closeStep()
+		e.armed = armed{}
 		e.sel = next
 		e.settleDraft(false)
 		e.emit(Event{Kind: SelectionChanged})
@@ -226,6 +231,7 @@ func (e *Editor) replace(a, b int, text, source string, sel Selection, raw *type
 
 func (e *Editor) apply(c change, source string) {
 	e.CancelProtection()
+	e.armed = armed{}
 	start := e.doc.start(c.first) + c.prefix
 	end := e.doc.start(c.first+len(c.before)) - c.suffix
 	newText := join(c.after)
