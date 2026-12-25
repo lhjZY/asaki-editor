@@ -4,10 +4,9 @@
 
 ## 运行第一版原型
 
-使用 Go 1.27.3。中日文分词词表不进 Git，新检出后先联网生成一次，已有且校验通过时直接跳过。然后在本目录运行无窗口示例，或进入 Playground 启动独立窗口。窗口使用内存中的样例文档，关闭后内容丢失，不读取 Asaki 数据。
+使用 Go 1.27.3。在本目录运行无窗口示例，或进入 Playground 启动独立窗口。窗口使用内存中的样例文档，关闭后内容丢失，不读取 Asaki 数据。
 
 ```sh
-GOWORK=off go generate ./wordseg
 GOWORK=off CGO_ENABLED=0 go run ./examples/basic
 (cd examples/playground && GOWORK=off go run .)
 ```

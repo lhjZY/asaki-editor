@@ -33,7 +33,8 @@ cjk_dictionary.bin (Incipit format, version 1) sha256:
 PiG is MIT licensed. The translated ICU engine and the CJK dictionary built
 from ICU's data retain the notices under `LICENSES/`.
 
-The dictionary is not stored in Git.
+Incipit does not store the dictionary in Git; the editor does, for Go
+modules that import the package to build.
 
 The editor copies this package, its notices and `tools/dictionary` from
 Incipit unchanged, but for the commands that build the dictionary:
