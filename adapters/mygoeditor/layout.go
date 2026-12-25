@@ -112,6 +112,30 @@ func (row *paragraph) indexAt(p ui.Point) int {
 	return row.unit(row.text.IndexAt(p.X, p.Y))
 }
 
+// indexUnder is indexAt, but for a point over the character before it, or
+// past the end of a visual line, where it is that character's.
+func (row *paragraph) indexUnder(p ui.Point) int {
+	i := row.indexAt(p)
+	if row.line.Kind == editor.ImageLine {
+		return i
+	}
+	r := row.rune(i)
+	l, ok := row.lineAt(p.Y)
+	if !ok || r <= l.start {
+		return i
+	}
+	before := row.unit(r - 1)
+	if r == l.end {
+		return before
+	}
+	for _, b := range row.rects(ui.TextInputRange{Start: before, End: i}) {
+		if p.X >= b.X && p.X < b.X+b.W {
+			return before
+		}
+	}
+	return i
+}
+
 func (row *paragraph) rects(r ui.TextInputRange) []ui.Rect {
 	if row.line.Kind == editor.ImageLine {
 		return nil // a ring shows it selected
@@ -256,6 +280,12 @@ func (s *sheet) indexAt(p ui.Point) int {
 	row := s.rows[s.rowUnder(p.Y)]
 	p.Y -= row.top
 	return row.start + min(row.length, row.indexAt(p))
+}
+
+func (s *sheet) indexUnder(p ui.Point) int {
+	row := s.rows[s.rowUnder(p.Y)]
+	p.Y -= row.top
+	return row.start + min(row.length, row.indexUnder(p))
 }
 
 func (s *sheet) selectionRects(r ui.TextInputRange, top, bottom float32) []ui.Rect {

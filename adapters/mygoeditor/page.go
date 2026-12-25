@@ -599,6 +599,13 @@ func (v *View) hit(p ui.Point) (int, bool) {
 	return v.logical(v.layout.indexAt(ui.Point{X: p.X - v.left, Y: p.Y - v.top + v.scroll})), true
 }
 
+// under is where the character under the point starts. hit rounds to the
+// nearer side of a character, which over the last half of a word is
+// already the next word's.
+func (v *View) under(p ui.Point) int {
+	return v.logical(v.layout.indexUnder(ui.Point{X: p.X - v.left, Y: p.Y - v.top + v.scroll}))
+}
+
 func (v *View) paint(p *ui.Painter, box ui.Rect) {
 	v.now = p.Now()
 	now := v.now

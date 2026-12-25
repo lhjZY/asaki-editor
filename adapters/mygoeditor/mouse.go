@@ -8,11 +8,11 @@ import (
 )
 
 // Drags extend by the unit of the click that began them: characters,
-// words after a double click, lines after a triple click.
+// words after a double click, sentences after a triple click, as in Incipit.
 const (
 	unitChar = iota
 	unitWord
-	unitLine
+	unitSentence
 	unitObject // a picture: text by characters, pictures whole
 )
 
@@ -25,8 +25,8 @@ const (
 )
 
 func (v *View) unitAt(off int) (int, int) {
-	if v.dragUnit == unitLine {
-		return v.Engine.LineAt(off)
+	if v.dragUnit == unitSentence {
+		return v.Engine.SentenceAt(off)
 	}
 	if v.dragUnit == unitObject && v.Engine.LineHeader(v.Engine.RowAt(off)).Kind != editor.ImageLine {
 		return off, off
@@ -34,13 +34,16 @@ func (v *View) unitAt(off int) (int, int) {
 	return v.Engine.WordAt(off)
 }
 
-// dragTo extends the selection to the point. Word and line drags keep the
+// dragTo extends the selection to the point. Word and sentence drags keep the
 // whole unit first clicked and grow by whole units in either direction.
 func (v *View) dragTo(p ui.Point, extend bool) {
 	e := v.Engine
 	at, ok := v.hit(p)
 	if !ok {
 		return
+	}
+	if v.dragUnit == unitWord || v.dragUnit == unitSentence {
+		at = v.under(p)
 	}
 	off := e.ByteOffset(at)
 	if v.dragUnit == unitChar {

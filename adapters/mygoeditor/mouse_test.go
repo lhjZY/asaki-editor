@@ -41,17 +41,56 @@ func TestDoubleClickDragExtendsByWords(t *testing.T) {
 	tt.Release(at(t, v, 1))
 }
 
-func TestTripleClickDragExtendsByLines(t *testing.T) {
-	v, tt := newTester(t, "第一行\n第二行\n第三行", 900, 400)
-	x, y := xy(at(t, v, len("第一行\n第")))
-	tt.PressButton(ui.Point{X: x, Y: y}, 0, 3)
-	if v.Engine.Selected() != "第二行" {
+func TestTripleClickSelectsSentences(t *testing.T) {
+	const s = "- 今天很好。我们去散步，喝茶。\n第二段。"
+	v, tt := newTester(t, s, 900, 400)
+	in := func(word string) ui.Point { return at(t, v, strings.Index(s, word)) }
+	tt.PressButton(in("散步"), 0, 3)
+	if v.Engine.Selected() != "我们去散步，喝茶。" {
 		t.Fatalf("%q", v.Engine.Selected())
 	}
-	tt.MoveTo(at(t, v, len("第一行\n第二行\n第")))
-	tt.Release(at(t, v, len("第一行\n第二行\n第")))
-	if v.Engine.Selected() != "第二行\n第三行" {
+	// A drag goes on by whole sentences, either way.
+	tt.MoveTo(in("二段"))
+	if v.Engine.Selected() != "我们去散步，喝茶。\n第二段。" {
 		t.Fatalf("%q", v.Engine.Selected())
+	}
+	tt.MoveTo(in("天很"))
+	tt.Release(in("天很"))
+	if v.Engine.Selected() != "今天很好。我们去散步，喝茶。" {
+		t.Fatalf("%q", v.Engine.Selected())
+	}
+}
+
+// Over either half of a character a double or triple click is that
+// character's, at the ends of words, sentences and visual lines too.
+func TestClicksAreTheCharactersUnderThem(t *testing.T) {
+	const s = "今天天气很好。**我们**去公园散步，喝咖啡。然后回家。"
+	v, tt := newTester(t, s, 420, 400)
+	for _, c := range []struct{ char, word, sentence string }{
+		{"天天", "今天", "今天天气很好。"},
+		{"气", "天气", "今天天气很好。"},
+		{"。**", "。", "今天天气很好。"},
+		{"们", "我们", "**我们**去公园散步，喝咖啡。"},
+		{"园", "公园", "**我们**去公园散步，喝咖啡。"},
+		{"啡", "咖啡", "**我们**去公园散步，喝咖啡。"},
+		{"然", "然后", "然后回家。"},
+	} {
+		for clicks, want := range map[int]string{2: c.word, 3: c.sentence} {
+			for _, side := range []float32{0.2, 0.8} {
+				v.Engine.Select(len(s), len(s))
+				tt.Frame()
+				tt.Advance(time.Second) // the markers fold away
+				tt.Frame()
+				off := strings.Index(s, c.char)
+				a, b := v.Engine.UTF16Offset(off), v.Engine.UTF16Offset(off)+1
+				r := v.layout.selectionRects(ui.TextInputRange{Start: v.visual(a), End: v.visual(b)}, 0, 1000)[0]
+				p := ui.Point{X: v.left + r.X + r.W*side, Y: v.top - v.scroll + r.Y + r.H/2}
+				tt.ClickCount(p, clicks)
+				if v.Engine.Selected() != want {
+					t.Errorf("%d clicks at %v of %q took %q, want %q", clicks, side, c.char, v.Engine.Selected(), want)
+				}
+			}
+		}
 	}
 }
 

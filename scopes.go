@@ -158,19 +158,93 @@ func (e *Editor) Return() bool {
 // select.
 func (e *Editor) SelectScope() bool {
 	s, ok := e.wider()
-	return ok && e.Select(s.Anchor, s.Head)
+	return ok && e.climb(s)
+}
+
+// ExpandSelection grows the selection as SelectScope does, the word at the
+// caret and the sentence among the steps, whatever Rules.GrowSelection. It
+// reports whether there was more to select.
+func (e *Editor) ExpandSelection() bool {
+	a, b := e.sel.Bounds()
+	i, x := e.doc.locate(a)
+	steps := e.around(a, b)
+	if a == b && !e.doc.image(i) {
+		if w, ok := e.wordBy(i, x); ok {
+			steps = append(steps, Selection{a - x + w.start, a - x + w.end})
+		}
+	}
+	for _, s := range e.sentences(i) {
+		steps = append(steps, Selection{a - x + s.from, a - x + s.to})
+	}
+	s, ok := e.smallest(steps, a, b)
+	return ok && e.climb(s)
+}
+
+// ShrinkSelection goes back to what the last SelectScope or
+// ExpandSelection grew the selection from, a step each time, down to where
+// it began. It reports false once anything else has selected or changed
+// the text.
+func (e *Editor) ShrinkSelection() bool {
+	c := e.climbed
+	if len(c.from) == 0 || c.at != e.sel || c.version != e.version {
+		return false
+	}
+	last := len(c.from) - 1
+	if to := c.from[last]; !e.Select(to.Anchor, to.Head) {
+		return false
+	}
+	e.climbed = climb{e.sel, e.version, c.from[:last]}
+	return true
+}
+
+// A climb is the selections the present one, at, grew from, first to last.
+type climb struct {
+	at      Selection
+	version uint64
+	from    []Selection
+}
+
+// climb selects s, a step wider than the selection.
+func (e *Editor) climb(s Selection) bool {
+	c, was := e.climbed, e.sel
+	if c.at != was || c.version != e.version {
+		c.from = nil
+	}
+	if !e.Select(s.Anchor, s.Head) {
+		return false
+	}
+	e.climbed = climb{e.sel, e.version, append(c.from, was)}
+	return true
+}
+
+// wordBy is the word at x in the line at row: the one that holds it, or
+// else the one that ends there.
+func (e *Editor) wordBy(row, x int) (word piece, ok bool) {
+	for _, p := range e.pieces(e.doc.lines[row].body()) {
+		if p.word && p.start <= x && x <= p.end {
+			word, ok = p, true
+		}
+	}
+	return word, ok
 }
 
 // wider is the smallest scope that holds the selection and more. A caret
 // takes the innermost scope with something in it.
 func (e *Editor) wider() (Selection, bool) {
 	a, b := e.sel.Bounds()
+	if !e.Rules.GrowSelection {
+		return e.smallest(nil, a, b)
+	}
+	return e.smallest(e.around(a, b), a, b)
+}
+
+// smallest is the smallest of steps, or else the whole text, that holds
+// the range from a to b and more.
+func (e *Editor) smallest(steps []Selection, a, b int) (Selection, bool) {
 	best := Selection{0, e.Len()}
-	if e.Rules.GrowSelection {
-		for _, s := range e.around(a, b) {
-			if s.Anchor <= a && b <= s.Head && s.Head-s.Anchor > b-a && s.Head-s.Anchor < best.Head-best.Anchor {
-				best = s
-			}
+	for _, s := range steps {
+		if s.Anchor <= a && b <= s.Head && s.Head-s.Anchor > b-a && s.Head-s.Anchor < best.Head-best.Anchor {
+			best = s
 		}
 	}
 	return best, best.Head-best.Anchor > b-a

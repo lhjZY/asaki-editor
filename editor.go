@@ -79,6 +79,9 @@ type Editor struct {
 	// is that for the input being taken.
 	armed   armed
 	shaping *formatSet
+	// climbed are the selections SelectScope and ExpandSelection grew the
+	// present one from, for ShrinkSelection; see scopes.go.
+	climbed climb
 	session
 	lineLog lineLog
 	// places are what hosts hold; a place let go of drops out.
@@ -109,6 +112,7 @@ func (e *Editor) Select(anchor, head int) bool {
 		e.CancelProtection()
 		e.closeStep()
 		e.armed = armed{}
+		e.climbed = climb{}
 		e.sel = next
 		e.settleDraft(false)
 		e.emit(Event{Kind: SelectionChanged})

@@ -152,6 +152,57 @@ func TestSelectScopeGrows(t *testing.T) {
 	}
 }
 
+func TestExpandAndShrinkSelection(t *testing.T) {
+	for name, steps := range map[string][]string{
+		"text": {"一句。two wo|rds here。\n尾", "一句。two «words» here。\n尾",
+			"一句。«two words here。»\n尾", "«一句。two words here。»\n尾", "«一句。two words here。\n尾»"},
+		"word's end":  {"one two|, x. Y", "one «two», x. Y", "«one two, x.» Y", "«one two, x. Y»"},
+		"no word":     {"one , |, x. Y", "«one , , x.» Y", "«one , , x. Y»"},
+		"in a pair":   {"One (two th|ree). Y", "One (two «three»). Y", "One («two three»). Y", "«One (two three).» Y", "«One (two three). Y»"},
+		"in a format": {"**one t|wo** z", "**one «two»** z", "**«one two»** z", "«**one two** z»"},
+		"list":        {"- on|e. B\n- c", "- «one». B\n- c", "- «one.» B\n- c", "«- one. B»\n- c", "«- one. B\n- c»"},
+		"code":        {"```\na. b|b\nc\n```", "```\na. «bb»\nc\n```", "```\n«a. bb\nc»\n```", "«```\na. bb\nc\n```»"},
+		"a selection": {"one «two» x. Y", "«one two x.» Y"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := selecting(steps[0])
+			e.Rules.GrowSelection = false // ⌘A's alone
+			for _, want := range steps[1:] {
+				if !e.ExpandSelection() || marked(e) != want {
+					t.Fatalf("got\n%s\nwant\n%s", marked(e), want)
+				}
+			}
+			for i := len(steps) - 2; i >= 0; i-- {
+				if !e.ShrinkSelection() || marked(e) != steps[i] {
+					t.Fatalf("back to\n%s\nwant\n%s", marked(e), steps[i])
+				}
+			}
+			if e.ShrinkSelection() || e.CanUndo() {
+				t.Error("shrank past where it began, or left a step to undo")
+			}
+		})
+	}
+	// Both ways of growing share the steps.
+	e := selecting("a b|. (c)\nd")
+	e.ExpandSelection()
+	e.SelectScope()
+	if marked(e) != "«a b. (c)»\nd" || !e.ShrinkSelection() || marked(e) != "a «b». (c)\nd" {
+		t.Error(marked(e))
+	}
+	// Nothing to go back to once something else selected, or was written.
+	at := e.Selection()
+	e.Select(0, 0)
+	e.Select(at.Anchor, at.Head)
+	if e.ShrinkSelection() {
+		t.Error("shrank a selection made anew")
+	}
+	e.ExpandSelection()
+	e.Load("text")
+	if e.ShrinkSelection() {
+		t.Error("shrank into another text")
+	}
+}
+
 // What a guide shows is what its key then does.
 func TestGuides(t *testing.T) {
 	for _, c := range []struct {

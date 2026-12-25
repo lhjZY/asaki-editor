@@ -111,3 +111,23 @@ func TestSaveShortcutRequestsSave(t *testing.T) {
 		t.Fatal(v.recent)
 	}
 }
+
+func TestExpandAndShrinkKeys(t *testing.T) {
+	v, tt := newTester(t, "今天天气很好。去散步。", 900, 400)
+	v.Engine.Select(len("今天天"), len("今天天"))
+	tt.Frame()
+	mods := ui.Cmd | ui.Alt | ui.Shift
+	for _, step := range []struct {
+		key  ui.Key
+		want string
+	}{{ui.KeyRight, "天气"}, {ui.KeyRight, "今天天气很好。"}, {ui.KeyRight, "今天天气很好。去散步。"},
+		{ui.KeyRight, "今天天气很好。去散步。"}, {ui.KeyLeft, "今天天气很好。"}, {ui.KeyLeft, "天气"}, {ui.KeyLeft, ""}, {ui.KeyLeft, ""}} {
+		tt.Key(mods, step.key)
+		if v.Engine.Selected() != step.want {
+			t.Fatalf("%q, want %q", v.Engine.Selected(), step.want)
+		}
+	}
+	if head := v.Engine.Selection().Head; head != len("今天天") {
+		t.Errorf("the caret came back at %d", head)
+	}
+}

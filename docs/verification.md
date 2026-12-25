@@ -222,7 +222,7 @@ fmt.Println("**不要加粗**")
 
 ## 鼠标操作
 
-2026-12-18 在 macOS arm64 验证。Playground 的 [mouse_test.go](../adapters/mygoeditor/mouse_test.go) 在 MyGo 测试器中检查双击、三击后拖动按词和按行扩选（含反向）、按住拖到底部边缘时滚动并扩选、松开后停止、右键菜单的条目与格式操作、选区外右键移动光标、2 倍缩放下的点击定位，以及用 ICU 词典分词后的中文双击和按词移动。内核的 [history_test.go](../history_test.go) 用假分词器检查 `Segmenter` 只影响汉字和假名、拼不回原文的结果被忽略。
+2026-12-18 在 macOS arm64 验证。Playground 的 [mouse_test.go](../adapters/mygoeditor/mouse_test.go) 在 MyGo 测试器中检查双击、三击后拖动按词和按行扩选（含反向，2026-12-25 起三击按句）、按住拖到底部边缘时滚动并扩选、松开后停止、右键菜单的条目与格式操作、选区外右键移动光标、2 倍缩放下的点击定位，以及用 ICU 词典分词后的中文双击和按词移动。内核的 [history_test.go](../history_test.go) 用假分词器检查 `Segmenter` 只影响汉字和假名、拼不回原文的结果被忽略。
 
 分词起初接入 gse，其内置词典使 Playground 从约 16 MB 增至约 50 MB，后改用 Incipit 的 wordseg（ICU 词表），程序约 21 MB，无需后台加载。`wordseg` 自带测试通过，`go generate ./wordseg` 在词表已存在且校验通过时不联网。`GOWORK=off go list -deps . ./motion` 不含 wordseg，内核仍不依赖词典。ICU 词表偏通用词，例如“河边”切成“河”“边”，“今天天气很好”切成“今天”“天气”“很好”。系统原生右键菜单的外观、触控板拖动时的边缘滚动手感未在真实窗口验证。
 

@@ -187,8 +187,8 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 		}
 		v.dragPoint = ui.Point{X: ev.X, Y: ev.Y}
 		if ev.Kind == ui.PointerPress && v.dragUnit > 0 {
-			if at, ok := v.hit(v.dragPoint); ok {
-				a, b := v.unitAt(e.ByteOffset(at))
+			if _, ok := v.hit(v.dragPoint); ok {
+				a, b := v.unitAt(e.ByteOffset(v.under(v.dragPoint)))
 				v.dragOrigin = [2]int{a, b}
 				e.Select(a, b)
 			}
@@ -261,6 +261,15 @@ func (v *View) key(ev ui.KeyEvent) bool {
 func (v *View) keyDown(ev ui.KeyEvent) bool {
 	e := v.Engine
 	shift := ev.Mods&ui.Shift != 0
+	if ev.Mods == ui.Cmd|ui.Alt|ui.Shift && (ev.Key == ui.KeyRight || ev.Key == ui.KeyLeft) {
+		v.vertical = false
+		if ev.Key == ui.KeyRight {
+			e.ExpandSelection()
+		} else {
+			e.ShrinkSelection()
+		}
+		return true
+	}
 	if action, extend := textAction(ev.Mods, ev.Key); v.textAction(action, extend) {
 		return true
 	}
