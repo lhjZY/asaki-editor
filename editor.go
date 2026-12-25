@@ -84,6 +84,7 @@ type Editor struct {
 	climbed climb
 	session
 	lineLog lineLog
+	outline outline
 	// places are what hosts hold; a place let go of drops out.
 	places []weak.Pointer[Place]
 	loaded string // Document as the last event or place knew it

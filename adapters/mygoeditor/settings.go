@@ -11,7 +11,7 @@ func (v *View) Settings() settings.Settings {
 	t := v.typo
 	s.Typography = settings.Typography{CJKFont: t.cjk, LatinFont: t.latin, CodeFont: t.code, Size: t.size, LineHeight: t.leading, Width: settings.Widths[t.column]}
 	w := v.writing
-	s.Writing = settings.Writing{Typewriter: w.typewriter, Feedback: w.feedback, Toolbar: w.toolbar, Guides: w.guides}
+	s.Writing = settings.Writing{Typewriter: w.typewriter, Feedback: w.feedback, Toolbar: w.toolbar, Guides: w.guides, Outline: w.outline}
 	s.Markdown.Highlight, s.Markdown.DetectLanguage = w.highlight, w.detect
 	return s
 }
@@ -31,7 +31,7 @@ func (v *View) SetSettings(s settings.Settings) {
 	}
 	v.options = s.MotionSettings()
 	v.writing = writingSettings{
-		toolbar: s.Writing.Toolbar, typewriter: s.Writing.Typewriter, feedback: s.Writing.Feedback, guides: s.Writing.Guides,
+		toolbar: s.Writing.Toolbar, typewriter: s.Writing.Typewriter, feedback: s.Writing.Feedback, guides: s.Writing.Guides, outline: s.Writing.Outline,
 		highlight: s.Markdown.Highlight, detect: s.Markdown.DetectLanguage,
 	}
 	if rules := s.Rules(); rules != v.Engine.Rules {

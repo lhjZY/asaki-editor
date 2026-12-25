@@ -87,13 +87,14 @@ type Motion struct {
 }
 
 // Writing holds the switches beside motion: typewriter mode, visual
-// feedback for automatic corrections, the selection toolbar (D22) and the
-// key hints (D33).
+// feedback for automatic corrections, the selection toolbar (D22), the
+// key hints (D33) and the outline beside the text (D37).
 type Writing struct {
 	Typewriter bool `json:"typewriter"`
 	Feedback   bool `json:"feedback"`
 	Toolbar    bool `json:"toolbar"`
 	Guides     bool `json:"guides"`
+	Outline    bool `json:"outline"`
 }
 
 // Typing is D10–D12: four groups, each with a switch of its own over its
@@ -164,7 +165,7 @@ func Default() Settings {
 	return Settings{
 		Typography: Typography{Size: DefaultSize, LineHeight: DefaultLineHeight, Width: Standard},
 		Motion:     Motion{m.Enabled, m.CaretSlide, m.CaretFast, m.CaretBreath, m.Selection, m.Markers, m.Headings, m.Scroll},
-		Writing:    Writing{Feedback: true, Toolbar: true, Guides: true},
+		Writing:    Writing{Feedback: true, Toolbar: true, Guides: true, Outline: true},
 		Typing: Typing{
 			Pairs:    Pairs{r.Pairs, r.Brackets, r.QuotePairs, r.SkipCloser, r.DeletePair},
 			Deletion: Deletion{r.DeletionProtection, r.ProtectEmptyPair},

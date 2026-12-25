@@ -208,6 +208,7 @@ func (p *playground) switches() {
 		{"打字机模式", func(c *settings.Settings) *bool { return &c.Writing.Typewriter }, nil},
 		{"视觉反馈", func(c *settings.Settings) *bool { return &c.Writing.Feedback }, nil},
 		{"按键提示", func(c *settings.Settings) *bool { return &c.Writing.Guides }, nil},
+		{"目录", func(c *settings.Settings) *bool { return &c.Writing.Outline }, nil},
 	} {
 		p.switchRow(t, false)
 	}

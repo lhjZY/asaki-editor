@@ -353,3 +353,12 @@ GOWORK=off go test -run 'LongNoteBudget|SplicedRows' -v .
 - [ ] 在 macOS 真实窗口中从截图、访达和浏览器粘贴，从访达拖入。
 - [ ] 在真实窗口中用鼠标和触控板拖动调整图片大小。
 - [ ] 在 Windows 上粘贴图片与拖入文件。
+
+## 目录
+
+规则见 [D37](markdown-editing.md#目录)。2026-12-25 在 macOS arm64 验证。内核用例在 [outline_test.go](../outline_test.go)，控件用例在 [outline_test.go](../adapters/mygoeditor/outline_test.go)。
+
+- [x] 去掉标记的标题文字；随机编辑、撤销和重做 4000 次后，增量结果与整篇重读一致。
+- [x] 点击后滑到标题，光标、选区和焦点不变；打字机模式、文末的标题、120 个标题、组字中。
+- [x] 开关、窗口变窄、标题减少时的显示与隐藏。
+- [ ] 真实窗口中的手感，以及 Windows。

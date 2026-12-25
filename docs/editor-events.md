@@ -85,6 +85,7 @@
 | `Leave()` / `Return()` | 跳出光标所在的成对符号、格式或链接，或回到刚结束的范围内。没有可跳出的范围时返回 false，由调用方决定按键另作何用。`Rules.Leave` 关闭时总是返回 false |
 | `SelectScope()` | 把选区扩大一层，`Rules.GrowSelection` 关闭时直接选中全文 |
 | `Guides()` | 预告当前位置上按键的作用：命令、光标将到的位置，或将选中的范围。只读，不改变任何状态。规则见[按键提示](markdown-editing.md#按键提示)，实现在 [guides.go](../guides.go) |
+| `Outline()` | 按顺序列出有文字的标题：所在行、级别和去掉标记的文字。只重读改过的行，每帧调用也可以。标题没有变化时返回同一个切片，调用方不要改它 |
 | `Block()` / `CanSetBlock(kind, level)` / `SetBlock(kind, level)` | 选区涉及各行共同的段落样式、能否设置、设置为段落、标题、引用、列表或代码块。规则见[段落样式](markdown-editing.md#段落样式)，实现在 [blocks.go](../blocks.go) |
 | `SetImages(on)` / `Images()` | 开关[图片](markdown-editing.md#图片)。开启后独占一行的图片是一个整体，`Line` 的 `Kind` 为 `ImageLine`，`Line.Image()` 返回说明和地址。默认关闭。使用 MyGo 控件时由控件的 `SetImages` 设置。实现在 [images.go](../images.go) |
 | `InsertImages(images...)` / `InsertImagesAt(place, images...)` | 在光标处或先前记下的位置插入图片，各占一行，合为一步撤销，`Changed` 的来源为 `image` |

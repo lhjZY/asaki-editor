@@ -37,6 +37,9 @@ const (
 	// CaretFastDuration is Incipit's for its fast caret.
 	CaretFastDuration = 45 * time.Millisecond
 	GuideDuration     = 200 * time.Millisecond
+	// OutlineDuration is how long the outline's ticks take to grow under
+	// the pointer, and its card to show and follow: Incipit's MotionQuick.
+	OutlineDuration = 90 * time.Millisecond
 	// ReflowDuration is about how long a line that loses a row of wrapping,
 	// as its markers hide, takes to close the room it leaves: Incipit's
 	// layout settle (components.MotionPanel).

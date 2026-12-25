@@ -14,7 +14,7 @@ import (
 )
 
 type writingSettings struct {
-	toolbar, highlight, detect, typewriter, feedback, guides bool
+	toolbar, highlight, detect, typewriter, feedback, guides, outline bool
 }
 
 // flash marks text an automatic correction just changed. Indices are
@@ -77,6 +77,7 @@ type View struct {
 	typo                   typography
 	flash                  flash
 	guides                 guides
+	outline                outline
 	dragUnit               int
 	dragOrigin             [2]int // the unit a word or line drag began on
 	dragPoint              ui.Point
@@ -332,6 +333,7 @@ func (v *View) View() ui.Element {
 			})
 		}
 		v.el.AutoFocus()
+		v.outlineStrip()
 		v.overlays()
 	})
 	v.linkEditor()
@@ -769,6 +771,10 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		}
 		p.Fill(ui.Rect{X: x + rect[0], Y: y + rect[1], W: rect[2], H: rect[3]}, accent.Alpha(alpha), 1)
 	})
+	if v.stepOutline() {
+		p.AnimationFrame()
+	}
+	v.paintOutline(p, box)
 	// What floats over the text follows it as it scrolls and moves.
 	if o := v.currentOverlay(); v.overlay != nil && (o != v.overlay.Peek() || v.th != v.overlayTheme.Peek()) {
 		v.post(func() {
