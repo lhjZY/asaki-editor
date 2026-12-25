@@ -738,7 +738,7 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 			v.activity = now
 		}
 		shape := v.layout.caretShape(v.visual(selection.Caret()), v.typo.size)
-		rect := v.caret.Step([4]float32{shape.X, shape.Y, shape.W, shape.H}, now, motion.Frequency(motion.CaretDuration), v.effective.CaretSlide && !v.resettled)
+		rect := v.caret.Step([4]float32{shape.X, shape.Y, shape.W, shape.H}, now, motion.Frequency(v.effective.CaretPace()), v.effective.CaretSlide && !v.resettled)
 		v.resettled = false
 		if v.stepGuides(v.writing.guides && v.focused && !composing && !v.dragging && !v.dropping) {
 			p.AnimationFrame()

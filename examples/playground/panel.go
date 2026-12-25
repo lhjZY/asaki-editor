@@ -196,6 +196,7 @@ func (p *playground) switches() {
 	for _, t := range []toggle{
 		{"书写动效   ⇧⌘M", m(func(x *settings.Motion) *bool { return &x.Enabled }), nil},
 		{"光标滑动", m(func(x *settings.Motion) *bool { return &x.CaretSlide }), motionOn},
+		{"光标快速跟随", m(func(x *settings.Motion) *bool { return &x.CaretFast }), func(c settings.Settings) bool { return motionOn(c) && c.Motion.CaretSlide }},
 		{"光标呼吸", m(func(x *settings.Motion) *bool { return &x.CaretBreath }), motionOn},
 		{"选区动画", m(func(x *settings.Motion) *bool { return &x.Selection }), motionOn},
 		{"标记过渡", m(func(x *settings.Motion) *bool { return &x.Markers }), motionOn},

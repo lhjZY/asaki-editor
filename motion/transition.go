@@ -6,6 +6,8 @@ import "time"
 type Settings struct {
 	Enabled                                                       bool
 	CaretSlide, CaretBreath, Selection, Markers, Headings, Scroll bool
+	// CaretFast has a sliding caret keep up with fast typing.
+	CaretFast bool
 }
 
 func DefaultSettings() Settings {
@@ -19,12 +21,22 @@ func (s Settings) Effective(reduced bool) Settings {
 	return s
 }
 
+// CaretPace is about how long a sliding caret takes to where it goes.
+func (s Settings) CaretPace() time.Duration {
+	if s.CaretFast {
+		return CaretFastDuration
+	}
+	return CaretDuration
+}
+
 const (
 	MarkerDuration  = 120 * time.Millisecond
 	HeadingDuration = 180 * time.Millisecond
 	ScrollDuration  = 145 * time.Millisecond
 	CaretDuration   = 105 * time.Millisecond
-	GuideDuration   = 200 * time.Millisecond
+	// CaretFastDuration is Incipit's for its fast caret.
+	CaretFastDuration = 45 * time.Millisecond
+	GuideDuration     = 200 * time.Millisecond
 	// ReflowDuration is about how long a line that loses a row of wrapping,
 	// as its markers hide, takes to close the room it leaves: Incipit's
 	// layout settle (components.MotionPanel).

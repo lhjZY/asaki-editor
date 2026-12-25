@@ -23,7 +23,7 @@ func TestDefaultsMatchThePackages(t *testing.T) {
 	if got := d.WithRules(r).Rules(); got != r {
 		t.Fatal(got)
 	}
-	m := motion.Settings{Enabled: true, Scroll: true}
+	m := motion.Settings{Enabled: true, CaretSlide: true, CaretFast: true, Scroll: true}
 	if got := d.WithMotion(m).MotionSettings(); got != m {
 		t.Fatal(got)
 	}

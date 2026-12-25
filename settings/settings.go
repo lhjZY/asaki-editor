@@ -73,10 +73,12 @@ const (
 	MaxLineHeight     = 2.4
 )
 
-// Motion is D13: the master switch and its six items.
+// Motion is D13: the master switch and its six items, and the pace of the
+// caret's slide (D34).
 type Motion struct {
 	Enabled     bool `json:"enabled"`
 	CaretSlide  bool `json:"caretSlide"`
+	CaretFast   bool `json:"caretFast"` // the slide is quicker; nothing without it
 	CaretBreath bool `json:"caretBreath"`
 	Selection   bool `json:"selection"`
 	Markers     bool `json:"markers"`
@@ -160,7 +162,7 @@ func Default() Settings {
 	m := motion.DefaultSettings()
 	return Settings{
 		Typography: Typography{Size: DefaultSize, LineHeight: DefaultLineHeight, Width: Standard},
-		Motion:     Motion{m.Enabled, m.CaretSlide, m.CaretBreath, m.Selection, m.Markers, m.Headings, m.Scroll},
+		Motion:     Motion{m.Enabled, m.CaretSlide, m.CaretFast, m.CaretBreath, m.Selection, m.Markers, m.Headings, m.Scroll},
 		Writing:    Writing{Feedback: true, Toolbar: true, Guides: true},
 		Typing: Typing{
 			Pairs:    Pairs{r.Pairs, r.Brackets, r.QuotePairs, r.SkipCloser, r.DeletePair},
@@ -206,12 +208,12 @@ func (s Settings) WithRules(r editor.Rules) Settings {
 // MotionSettings is what the motion package reads.
 func (s Settings) MotionSettings() motion.Settings {
 	m := s.Motion
-	return motion.Settings{Enabled: m.Enabled, CaretSlide: m.CaretSlide, CaretBreath: m.CaretBreath, Selection: m.Selection, Markers: m.Markers, Headings: m.Headings, Scroll: m.Scroll}
+	return motion.Settings{Enabled: m.Enabled, CaretSlide: m.CaretSlide, CaretFast: m.CaretFast, CaretBreath: m.CaretBreath, Selection: m.Selection, Markers: m.Markers, Headings: m.Headings, Scroll: m.Scroll}
 }
 
 // WithMotion is s with the motion choices of m.
 func (s Settings) WithMotion(m motion.Settings) Settings {
-	s.Motion = Motion{m.Enabled, m.CaretSlide, m.CaretBreath, m.Selection, m.Markers, m.Headings, m.Scroll}
+	s.Motion = Motion{m.Enabled, m.CaretSlide, m.CaretFast, m.CaretBreath, m.Selection, m.Markers, m.Headings, m.Scroll}
 	return s
 }
 

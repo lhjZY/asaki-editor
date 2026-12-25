@@ -420,6 +420,37 @@ func TestCaretGlidesEverywhere(t *testing.T) {
 	}
 }
 
+// The caret slides at its own pace, quicker with CaretFast, and without
+// the slide it is there at once; the page and the rest move as before.
+func TestCaretPaces(t *testing.T) {
+	const text = "hello world"
+	after := func(change func(*settings.Motion)) (x float32, moving bool) {
+		v, tt := newTester(t, text, 900, 400)
+		c := settings.Default()
+		change(&c.Motion)
+		v.SetSettings(c)
+		v.Engine.Select(0, 0)
+		tt.Frame()
+		tt.Advance(time.Second)
+		tt.Frame()
+		from := v.caret.Value()[0]
+		tt.Key(0, ui.KeyEnd)
+		tt.Advance(16 * time.Millisecond)
+		tt.Frame()
+		return v.caret.Value()[0] - from, v.caret.Moving()
+	}
+	smooth, smoothMoves := after(func(*settings.Motion) {})
+	fast, fastMoves := after(func(m *settings.Motion) { m.CaretFast = true })
+	instant, instantMoves := after(func(m *settings.Motion) { m.CaretSlide = false })
+	still, stillMoves := after(func(m *settings.Motion) { m.CaretSlide, m.CaretFast = false, true })
+	if !smoothMoves || !fastMoves || instantMoves || stillMoves {
+		t.Fatal("moving after a frame:", smoothMoves, fastMoves, instantMoves, stillMoves)
+	}
+	if !(0 < smooth && smooth < fast && fast < instant) || still != instant {
+		t.Fatal("how far in a frame:", smooth, fast, instant, still)
+	}
+}
+
 // The caret's shape is Incipit's: two DIPs wide, 22 tall at a 17 DIP
 // body, taller on a heading, 78% of it above the baseline.
 func TestCaretShape(t *testing.T) {
