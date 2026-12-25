@@ -107,10 +107,11 @@ type Typing struct {
 	Keys     Keys     `json:"keys"`
 }
 
-// Keys is D33: what Tab and select-all do by where the caret is.
+// Keys is what keys and clicks do by where the caret is: D33 and D36.
 type Keys struct {
 	Leave         bool `json:"leave"`         // Tab leaves a pair, format or link; Shift+Tab returns
 	GrowSelection bool `json:"growSelection"` // select-all takes one scope at a time
+	Words         bool `json:"words"`         // keys and clicks go by word, sentence and paragraph (D36)
 }
 
 type Pairs struct {
@@ -169,7 +170,7 @@ func Default() Settings {
 			Deletion: Deletion{r.DeletionProtection, r.ProtectEmptyPair},
 			CJK:      CJK{r.CJK, r.FullWidth, r.Spacing},
 			Western:  Western{r.Western, r.Symbols, r.Punctuation, r.Quotes},
-			Keys:     Keys{r.Leave, r.GrowSelection},
+			Keys:     Keys{r.Leave, r.GrowSelection, r.Words},
 		},
 		Markdown: Markdown{Highlight: true, DetectLanguage: true, Renumber: r.Renumber},
 		History:  History{int(r.MergeWindow / time.Millisecond)},
@@ -185,7 +186,7 @@ func (s Settings) Rules() editor.Rules {
 		Pairs: t.Pairs.Enabled, Brackets: t.Pairs.Brackets, QuotePairs: t.Pairs.Quotes, SkipCloser: t.Pairs.SkipCloser, DeletePair: t.Pairs.DeletePair,
 		DeletionProtection: t.Deletion.Enabled, ProtectEmptyPair: t.Deletion.EmptyPair,
 		Renumber: s.Markdown.Renumber,
-		Leave:    t.Keys.Leave, GrowSelection: t.Keys.GrowSelection,
+		Leave:    t.Keys.Leave, GrowSelection: t.Keys.GrowSelection, Words: t.Keys.Words,
 		MergeWindow: time.Duration(s.History.MergeWindow) * time.Millisecond,
 	}
 }
@@ -198,7 +199,7 @@ func (s Settings) WithRules(r editor.Rules) Settings {
 		Deletion: Deletion{r.DeletionProtection, r.ProtectEmptyPair},
 		CJK:      CJK{r.CJK, r.FullWidth, r.Spacing},
 		Western:  Western{r.Western, r.Symbols, r.Punctuation, r.Quotes},
-		Keys:     Keys{r.Leave, r.GrowSelection},
+		Keys:     Keys{r.Leave, r.GrowSelection, r.Words},
 	}
 	s.Markdown.Renumber = r.Renumber
 	s.History.MergeWindow = int(r.MergeWindow / time.Millisecond)

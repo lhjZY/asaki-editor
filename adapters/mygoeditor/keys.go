@@ -210,6 +210,14 @@ func (v *View) textAction(action action, extend bool) bool {
 	if action != moveUp && action != moveDown && action != movePageUp && action != movePageDown {
 		v.vertical = false
 	}
+	if !e.Rules.Words {
+		switch action {
+		case moveParagraphUp:
+			action = moveLeft
+		case moveParagraphDown:
+			action = moveRight
+		}
+	}
 	switch action {
 	case moveLeft:
 		e.Move(-1, extend)

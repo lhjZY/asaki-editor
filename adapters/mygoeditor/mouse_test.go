@@ -94,6 +94,47 @@ func TestClicksAreTheCharactersUnderThem(t *testing.T) {
 	}
 }
 
+// With words off a double click only places the caret, a triple click
+// takes the line, and the keys for words and paragraphs go by characters.
+func TestWordsOff(t *testing.T) {
+	const s = "- 今天很好。去散步。\n第二行。"
+	v, tt := newTester(t, s, 900, 400)
+	c := v.Settings()
+	c.Typing.Keys.Words = false
+	v.SetSettings(c)
+	tt.Frame()
+	p := at(t, v, strings.Index(s, "天"))
+	tt.ClickCount(p, 2)
+	if a, b := v.Engine.Selection().Bounds(); a != b || a != strings.Index(s, "天") {
+		t.Fatalf("a double click selected %q at %d", v.Engine.Selected(), a)
+	}
+	tt.PressButton(p, 0, 3)
+	if v.Engine.Selected() != "- 今天很好。去散步。" {
+		t.Fatalf("a triple click selected %q", v.Engine.Selected())
+	}
+	tt.MoveTo(at(t, v, strings.Index(s, "二行")))
+	tt.Release(at(t, v, strings.Index(s, "二行")))
+	if v.Engine.Selected() != s {
+		t.Fatalf("its drag selected %q", v.Engine.Selected())
+	}
+	from := strings.Index(s, "很")
+	for action, want := range map[action]int{
+		moveWordLeft: from - len("天"), moveWordRight: from + len("很"),
+		moveParagraphUp: from - len("天"), moveParagraphDown: from + len("很"),
+	} {
+		v.Engine.Select(from, from)
+		press(tt, action, false)
+		if got := v.Engine.Selection().Head; got != want {
+			t.Errorf("action %d went to %d, want %d", action, got, want)
+		}
+	}
+	v.Engine.Select(from, from)
+	press(tt, deleteWordBackward, false)
+	if want := strings.Replace(s, "天", "", 1); v.Engine.Text() != want {
+		t.Errorf("%q, want %q", v.Engine.Text(), want)
+	}
+}
+
 func TestDragNearEdgeScrolls(t *testing.T) {
 	lines := make([]string, 80)
 	for i := range lines {

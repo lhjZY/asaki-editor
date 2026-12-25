@@ -72,12 +72,13 @@
 | 中日韩排版 | `cjk.enabled` | 标点全半角 `cjk.punctuation`、与西文及数字间距 `cjk.spacing` |
 | 西文排版 | `typography.enabled` | 省略号与破折号 `typography.symbols`、标点间距 `typography.punctuation`、引号与撇号 `typography.quotePlacement` |
 
-另有两项按键开关，默认开启，规则见[按键提示](markdown-editing.md#按键提示)。
+另有三项按键开关，默认开启，规则见[按键提示](markdown-editing.md#按键提示)和[词句](markdown-editing.md#词句)。
 
 | 开关 | 设置 | 关闭后 |
 | --- | --- | --- |
 | Tab 跳出符号与格式 | `keys.leave` | Tab 与 Shift+Tab 只管缩进 |
 | 逐级全选 | `keys.growSelection` | ⌘A 直接选中全文 |
+| 词句 | `keys.words` | 按词、按段的移动和删除改为一次一个字，双击只放光标，三击选中整行 |
 
 两组排版默认开启。按输入位置附近的文字判断适用规则，同一篇文档可混用中、日、韩和西文，无须切换应用界面语言。关闭一组只停用本组规则，保留各子项原值。再次开启时恢复原选择。切换不回写已有正文，不清空撤销历史。
 

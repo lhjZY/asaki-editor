@@ -8,11 +8,13 @@ import (
 )
 
 // Drags extend by the unit of the click that began them: characters,
-// words after a double click, sentences after a triple click, as in Incipit.
+// words after a double click, sentences after a triple click, as in
+// Incipit; with Rules.Words off, characters and lines.
 const (
 	unitChar = iota
 	unitWord
 	unitSentence
+	unitLine
 	unitObject // a picture: text by characters, pictures whole
 )
 
@@ -24,9 +26,25 @@ const (
 	edgeSpeed = 1800 // px/s
 )
 
+// clickUnit is the unit of a press that is the clicks-th in a row.
+func (v *View) clickUnit(clicks int) int {
+	switch {
+	case clicks <= 1, clicks == 2 && !v.Engine.Rules.Words:
+		return unitChar
+	case clicks == 2:
+		return unitWord
+	case !v.Engine.Rules.Words:
+		return unitLine
+	}
+	return unitSentence
+}
+
 func (v *View) unitAt(off int) (int, int) {
 	if v.dragUnit == unitSentence {
 		return v.Engine.SentenceAt(off)
+	}
+	if v.dragUnit == unitLine {
+		return v.Engine.LineAt(off)
 	}
 	if v.dragUnit == unitObject && v.Engine.LineHeader(v.Engine.RowAt(off)).Kind != editor.ImageLine {
 		return off, off

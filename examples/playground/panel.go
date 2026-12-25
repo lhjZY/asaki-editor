@@ -247,6 +247,7 @@ func (p *playground) switches() {
 	}
 	p.switchRow(toggle{"Tab 跳出符号与格式", ty(func(x *settings.Typing) *bool { return &x.Keys.Leave }), nil}, false)
 	p.switchRow(toggle{"逐级全选", ty(func(x *settings.Typing) *bool { return &x.Keys.GrowSelection }), nil}, false)
+	p.switchRow(toggle{"词句", ty(func(x *settings.Typing) *bool { return &x.Keys.Words }), nil}, false)
 	p.pick("连续输入合并间隔", mergeWindows, func(c settings.Settings) string {
 		return strconv.Itoa(c.History.MergeWindow) + mergeUnit
 	}, func(c *settings.Settings, v string) {

@@ -18,6 +18,11 @@ type Rules struct {
 	// Leave lets Leave and Return go out of and back into pairs, formats
 	// and links. GrowSelection has SelectScope take one scope at a time.
 	Leave, GrowSelection bool
+	// Words has the pointer select by word and sentence, and the keys move
+	// and delete by word and paragraph. Without it, as in Incipit, those
+	// keys go by one character, a double click only places the caret and a
+	// triple click takes the line.
+	Words bool
 	// MergeWindow is the longest pause in typing or deleting that keeps to
 	// one undo step; 0 makes every edit a step of its own.
 	MergeWindow time.Duration
@@ -29,7 +34,7 @@ func DefaultRules() Rules {
 		Western: true, Symbols: true, Punctuation: true, Quotes: true,
 		Pairs: true, Brackets: true, QuotePairs: true, SkipCloser: true, DeletePair: true,
 		DeletionProtection: true, Renumber: true,
-		Leave: true, GrowSelection: true,
+		Leave: true, GrowSelection: true, Words: true,
 		MergeWindow: DefaultMergeWindow,
 	}
 }

@@ -171,7 +171,7 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 			}
 			v.dragHead = e.Selection().Head
 			v.dragging = true
-			v.dragUnit = max(0, min(ev.Clicks, 3)-1)
+			v.dragUnit = v.clickUnit(ev.Clicks)
 			if shift {
 				v.dragUnit = 0
 			} else if row := v.imageAt(ev.X, ev.Y); row != nil {

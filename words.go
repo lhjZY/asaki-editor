@@ -110,9 +110,13 @@ func (e *Editor) WordAt(off int) (int, int) {
 
 // WordStep returns where ⌥← or ⌥→ lands from off: the start of the
 // previous word or the end of the next one, skipping spaces and
-// punctuation. At a line edge it crosses the line ending.
+// punctuation. At a line edge it crosses the line ending. With Rules.Words
+// off it is one character on.
 func (e *Editor) WordStep(off, dir int) int {
 	off = min(e.Len(), max(0, off))
+	if !e.Rules.Words {
+		return e.doc.step(off, dir)
+	}
 	i, x := e.doc.locate(off)
 	body := e.doc.lines[i].body()
 	if dir < 0 && x == 0 || dir > 0 && x >= len(body) {

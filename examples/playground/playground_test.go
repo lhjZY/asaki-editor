@@ -144,7 +144,7 @@ func TestRestoreDefaults(t *testing.T) {
 	c.Typography.Width = settings.Full
 	c.Typing.CJK.Enabled = false
 	p.SetSettings(c)
-	tt := ui.NewTester(p.view, 1000, 1500)
+	tt := ui.NewTester(p.view, 1000, 1600)
 	tt.Frame()
 	openPanel(t, tt)
 	if err := tt.Click("恢复默认设置"); err != nil {
