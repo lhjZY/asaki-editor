@@ -23,6 +23,9 @@ type Rules struct {
 	// keys go by one character, a double click only places the caret and a
 	// triple click takes the line.
 	Words bool
+	// Find lets Find look for words in the text; MatchCase and WholeWords
+	// narrow what it takes for one.
+	Find, MatchCase, WholeWords bool
 	// MergeWindow is the longest pause in typing or deleting that keeps to
 	// one undo step; 0 makes every edit a step of its own.
 	MergeWindow time.Duration
@@ -34,7 +37,7 @@ func DefaultRules() Rules {
 		Western: true, Symbols: true, Punctuation: true, Quotes: true,
 		Pairs: true, Brackets: true, QuotePairs: true, SkipCloser: true, DeletePair: true,
 		DeletionProtection: true, Renumber: true,
-		Leave: true, GrowSelection: true, Words: true,
+		Leave: true, GrowSelection: true, Words: true, Find: true,
 		MergeWindow: DefaultMergeWindow,
 	}
 }

@@ -77,6 +77,7 @@ type View struct {
 	typo                   typography
 	flash                  flash
 	guides                 guides
+	found                  found
 	outline                outline
 	dragUnit               int
 	dragOrigin             [2]int // the unit a word or line drag began on
@@ -629,6 +630,10 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		p.AnimationFrame()
 	}
 	v.pictures.collect(now)
+	if steps := v.Engine.Found().Steps; steps != v.found.steps {
+		// The match the find went to shows, wherever the hand left the page.
+		v.found, v.follow = found{steps, v.now}, true
+	}
 	selection, _ := v.prepare(box.W, box.H)
 	if v.scrolling || v.moving {
 		p.AnimationFrame()
@@ -659,6 +664,14 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 			r := ui.Rect{X: x - 12, Y: y + top.top - 4, W: box.W - 2*v.left + 24, H: end.top + end.height - top.top + 8}
 			p.Fill(r, codeBG, 6)
 			p.Border(r, codeEdge, 0.5, 6)
+		}
+		for _, row := range rowsOnPage[first:] {
+			if row.top > bottom {
+				break
+			}
+			if row.line.Kind != editor.ImageLine {
+				row.surfaces(p, x, y+row.top, color(th.InlineBackground))
+			}
 		}
 		paintRange := func(r ui.TextInputRange, underline bool, fill style.Color) {
 			r.Start, r.End = v.visual(r.Start), v.visual(r.End)
@@ -698,6 +711,8 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		if v.highlight.Moving() {
 			p.AnimationFrame()
 		}
+		matches := v.matchesIn(top, bottom)
+		v.paintMatch(p, matches, x, y, selection.Range)
 		if v.writing.feedback && v.flash.version != 0 {
 			v.paintFlash(p, paintRange, now)
 		}
@@ -724,12 +739,17 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 				row.paintImage(v, p, x, y+row.top, r.Start <= row.start && r.End > row.start)
 				continue
 			}
-			row.draw(p, x, y+row.top, ink, color(th.InlineBackground))
+			row.draw(p, x, y+row.top, ink)
 			if hint := v.languageHint(row); hint != nil {
 				// A detected language reads after the opening fence, in
 				// the margin's colour, as Incipit shows it.
 				end := row.caretAt(row.length)
 				p.Text(hint, x+end.X+8, y+row.top+end.Y+(end.H-hint.Height)/2, color(th.Secondary))
+			}
+		}
+		for _, m := range matches {
+			for _, r := range m.boxes {
+				p.Fill(ui.Rect{X: x + r.X, Y: y + v.layout.under(r), W: r.W, H: matchLine}, color(th.Correction), 1)
 			}
 		}
 		if composing {

@@ -299,6 +299,11 @@ func (v *View) keyDown(ev ui.KeyEvent) bool {
 			v.options.Enabled = !v.options.Enabled
 			v.settingsChanged()
 			return true
+		case ui.KeyG:
+			if shift {
+				return e.FindNext(-1)
+			}
+			return e.FindNext(1)
 		case ui.KeyK:
 			return v.editLink()
 		case ui.KeyB:

@@ -20,6 +20,7 @@ func TestDefaultsMatchThePackages(t *testing.T) {
 	r := editor.DefaultRules()
 	r.CJK, r.Renumber, r.ProtectEmptyPair = false, false, true
 	r.MergeWindow = 0
+	r.Find, r.WholeWords = false, true
 	if got := d.WithRules(r).Rules(); got != r {
 		t.Fatal(got)
 	}

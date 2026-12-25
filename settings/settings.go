@@ -26,6 +26,7 @@ type Settings struct {
 	Typing     Typing     `json:"typing"`
 	Markdown   Markdown   `json:"markdown"`
 	History    History    `json:"history"`
+	Find       Find       `json:"find"`
 }
 
 // Typography is D23 and D24. An empty font is the system's own.
@@ -158,6 +159,14 @@ type History struct {
 // MaxMergeWindow is the longest pause a setting may take, in milliseconds.
 const MaxMergeWindow = int(editor.MaxMergeWindow / time.Millisecond)
 
+// Find is D38: whether there is a find in the text, and what it takes for a
+// match.
+type Find struct {
+	Enabled    bool `json:"enabled"`
+	MatchCase  bool `json:"matchCase"`
+	WholeWords bool `json:"wholeWords"`
+}
+
 // Default is what a new installation starts with.
 func Default() Settings {
 	r := editor.DefaultRules()
@@ -175,6 +184,7 @@ func Default() Settings {
 		},
 		Markdown: Markdown{Highlight: true, DetectLanguage: true, Renumber: r.Renumber},
 		History:  History{int(r.MergeWindow / time.Millisecond)},
+		Find:     Find{r.Find, r.MatchCase, r.WholeWords},
 	}
 }
 
@@ -188,11 +198,12 @@ func (s Settings) Rules() editor.Rules {
 		DeletionProtection: t.Deletion.Enabled, ProtectEmptyPair: t.Deletion.EmptyPair,
 		Renumber: s.Markdown.Renumber,
 		Leave:    t.Keys.Leave, GrowSelection: t.Keys.GrowSelection, Words: t.Keys.Words,
+		Find: s.Find.Enabled, MatchCase: s.Find.MatchCase, WholeWords: s.Find.WholeWords,
 		MergeWindow: time.Duration(s.History.MergeWindow) * time.Millisecond,
 	}
 }
 
-// WithRules is s with the typing choices, renumbering and undo steps of r,
+// WithRules is s with the typing choices, renumbering, undo steps and find of r,
 // as from a panel that edits editor.Rules directly.
 func (s Settings) WithRules(r editor.Rules) Settings {
 	s.Typing = Typing{
@@ -204,6 +215,7 @@ func (s Settings) WithRules(r editor.Rules) Settings {
 	}
 	s.Markdown.Renumber = r.Renumber
 	s.History.MergeWindow = int(r.MergeWindow / time.Millisecond)
+	s.Find = Find{r.Find, r.MatchCase, r.WholeWords}
 	return s
 }
 

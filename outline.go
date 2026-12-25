@@ -59,18 +59,7 @@ func (e *Editor) Outline() []Section {
 
 // title is the text of a line without its prefix and inline markers.
 func (e *Editor) title(row int) string {
-	text, p := e.doc.lines[row].body(), e.doc.parsed[row]
-	hidden := make([]bool, len(text))
-	hide := func(from, to int) {
-		for i := max(0, from); i < min(to, len(text)); i++ {
-			hidden[i] = true
-		}
-	}
-	hide(0, p.prefix)
-	for _, s := range p.spans {
-		hide(s.From, s.Content)
-		hide(s.End, s.To)
-	}
+	text, hidden := e.doc.lines[row].body(), e.hidden(row)
 	var b strings.Builder
 	for i := range len(text) {
 		if !hidden[i] {

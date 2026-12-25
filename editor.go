@@ -26,6 +26,8 @@ const (
 	// ModifiedChanged tells that Modified turned: an edit, undo or redo
 	// away from or back to the saved text, a Saved receipt or a Load.
 	ModifiedChanged EventKind = "modified"
+	// FindChanged tells that a find began, went to a match or ended.
+	FindChanged EventKind = "find"
 )
 
 // For Changed, replace [Start,End) in the previous revision with Insert.
@@ -85,6 +87,7 @@ type Editor struct {
 	session
 	lineLog lineLog
 	outline outline
+	finder  finder
 	// places are what hosts hold; a place let go of drops out.
 	places []weak.Pointer[Place]
 	loaded string // Document as the last event or place knew it

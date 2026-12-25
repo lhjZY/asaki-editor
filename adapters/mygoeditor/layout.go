@@ -177,17 +177,22 @@ func (row *paragraph) lines() []textLine {
 	return out
 }
 
-// draw paints the text with its first line and the rest at their offsets.
-func (row *paragraph) draw(p *ui.Painter, x, y float32, ink, surface style.Color) {
-	paint := func(dx float32) {
-		x := x + dx
-		for _, r := range row.runs {
-			if r.background {
-				for _, b := range row.text.Selection(r.start, r.end) {
-					p.Fill(ui.Rect{X: x + b.X, Y: y + b.Y, W: b.W, H: b.H}, surface, 3)
-				}
+// surfaces paints what inline code stands on, under the selection and all
+// else that marks the text.
+func (row *paragraph) surfaces(p *ui.Painter, x, y float32, surface style.Color) {
+	for _, r := range row.runs {
+		if r.background {
+			for _, b := range row.text.Selection(r.start, r.end) {
+				p.Fill(ui.Rect{X: x + b.X + row.dx(b.Y+b.H/2), Y: y + b.Y, W: b.W, H: b.H}, surface, 3)
 			}
 		}
+	}
+}
+
+// draw paints the text with its first line and the rest at their offsets.
+func (row *paragraph) draw(p *ui.Painter, x, y float32, ink style.Color) {
+	paint := func(dx float32) {
+		x := x + dx
 		k := 0
 		p.TextColored(row.text, x, y, ink, func(i int) (style.Color, bool) {
 			// Glyphs come mostly in order: keep the run of the last one.

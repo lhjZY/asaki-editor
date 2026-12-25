@@ -52,6 +52,7 @@
 | OpenLinkRequested | 文档标识、链接目标 | 按住平台修饰键单击链接，由宿主按 `LinkKindOf` 的分类决定如何打开 | 普通单击、悬停、创建或编辑链接、会运行脚本的地址 |
 | SaveRequested | 文档标识、版本、该版本的全文 `Text` | 用户触发保存命令，宿主接管。宿主写入事件里的 `Text`，不要到处理事件时再读 `Text()`：期间可能继续输入或已换入另一篇文档 | 普通输入、每帧绘制 |
 | ModifiedChanged | 文档标识、版本、`Modified` 新值 | `Modified()` 翻转时：首次修改、撤销或重做回到或离开已保存内容、`Saved` 回执确认当前内容、`Load` | 状态未变，例如继续键入、确认的是较旧版本的回执、被拒的回执 |
+| FindChanged | 文档标识、版本、选区 | 查找开始、内容改变、跳到一处匹配或结束 | 正文或选区变化引起的处数变化，读 `Found()` |
 
 建议将[有序列表](markdown-editing.md#有序列表编号)回车插入的新行、新编号及后续重排合为一笔编辑，只发布一次 `Changed`。立即撤销应恢复插入前的全文和光标。重做沿用该笔编辑的结果，不按当前开关重新计算。
 
@@ -86,6 +87,9 @@
 | `SelectScope()` | 把选区扩大一层，`Rules.GrowSelection` 关闭时直接选中全文 |
 | `Guides()` | 预告当前位置上按键的作用：命令、光标将到的位置，或将选中的范围。只读，不改变任何状态。规则见[按键提示](markdown-editing.md#按键提示)，实现在 [guides.go](../guides.go) |
 | `Outline()` | 按顺序列出有文字的标题：所在行、级别和去掉标记的文字。只重读改过的行，每帧调用也可以。标题没有变化时返回同一个切片，调用方不要改它 |
+| `Find(query)`、`FindNext(方向)`、`EndFind()` | 开始或改变[查找](markdown-editing.md#查找)、前后跳转、结束。每次都发出 `FindChanged` |
+| `Found()`、`Matches()` | 当前是第几处、共几处，以及每一处的行和行内范围。文字或选区变化后重新读取 |
+| `SelectedQuery()` | 用选中的文字查找时该填的内容，去掉标记，有空格时加引号。没有选中或跨行时为空 |
 | `Block()` / `CanSetBlock(kind, level)` / `SetBlock(kind, level)` | 选区涉及各行共同的段落样式、能否设置、设置为段落、标题、引用、列表或代码块。规则见[段落样式](markdown-editing.md#段落样式)，实现在 [blocks.go](../blocks.go) |
 | `SetImages(on)` / `Images()` | 开关[图片](markdown-editing.md#图片)。开启后独占一行的图片是一个整体，`Line` 的 `Kind` 为 `ImageLine`，`Line.Image()` 返回说明和地址。默认关闭。使用 MyGo 控件时由控件的 `SetImages` 设置。实现在 [images.go](../images.go) |
 | `InsertImages(images...)` / `InsertImagesAt(place, images...)` | 在光标处或先前记下的位置插入图片，各占一行，合为一步撤销，`Changed` 的来源为 `image` |
