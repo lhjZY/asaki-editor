@@ -81,8 +81,8 @@ func (v *View) dragTo(p ui.Point, extend bool) {
 }
 
 // edgeScroll runs once a frame while dragging. It scrolls when the pointer
-// rests near or past the top or bottom and extends the selection to the
-// text now under it. It reports whether another frame is needed.
+// rests near or past the top or bottom, or past the side of a wide code
+// block, and extends the selection to the text now under it. It reports whether another frame is needed.
 func (v *View) edgeScroll(now time.Time) bool {
 	if !v.dragging || v.layout == nil {
 		v.edgeTick = time.Time{}
@@ -96,18 +96,27 @@ func (v *View) edgeScroll(now time.Time) bool {
 		over = y - (v.height - edgeZone)
 	}
 	limit := max(0, v.layout.height+2*v.top-v.height)
-	if over == 0 || over < 0 && v.scroll <= 0 || over > 0 && v.scroll >= limit {
+	if over < 0 && v.scroll <= 0 || over > 0 && v.scroll >= limit {
+		over = 0
+	}
+	block, aside := v.edgeAcross()
+	if over == 0 && block == nil {
 		v.edgeTick = time.Time{}
 		return false
 	}
 	if !v.edgeTick.IsZero() {
 		dt := min(float32(now.Sub(v.edgeTick).Seconds()), 0.05)
-		speed := max(-edgeSpeed, min(edgeSpeed, over*edgeRate))
-		v.stopGlide()
-		v.goal = max(0, min(limit, v.scroll+speed*dt))
-		v.wheel.Step(v.goal, now, 0, false)
-		v.scroll = v.goal
-		v.manualScroll = true
+		if over != 0 {
+			speed := max(-edgeSpeed, min(edgeSpeed, over*edgeRate))
+			v.stopGlide()
+			v.goal = max(0, min(limit, v.scroll+speed*dt))
+			v.wheel.Step(v.goal, now, 0, false)
+			v.scroll = v.goal
+			v.manualScroll = true
+		}
+		if block != nil {
+			v.dragAcross(block, aside, dt)
+		}
 		v.dragTo(v.dragPoint, true)
 	}
 	v.edgeTick = now

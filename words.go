@@ -87,13 +87,18 @@ func (e *Editor) segment(body string, from, to int) []piece {
 }
 
 // WordAt returns the word, or the run of spaces or punctuation, that holds
-// offset, as byte offsets. At a line end it returns the last piece.
+// offset, as byte offsets. At a line end it returns the last piece. In a
+// code block's fence it is the backticks, or all that is written after
+// them, so that a double click takes the language's name whole.
 func (e *Editor) WordAt(off int) (int, int) {
 	off = min(e.Len(), max(0, off))
 	i, x := e.doc.locate(off)
 	start := off - x
 	if e.doc.image(i) {
 		return start, start + len(e.doc.lines[i].body())
+	}
+	if from, to, ok := e.fenceRun(i, x); ok {
+		return start + from, start + to
 	}
 	ps := e.pieces(e.doc.lines[i].body())
 	if len(ps) == 0 {
@@ -106,6 +111,22 @@ func (e *Editor) WordAt(off int) (int, int) {
 	}
 	last := ps[len(ps)-1]
 	return start + last.start, start + last.end
+}
+
+// fenceRun is the part of row i, a code block's fence, that x is in: its
+// backticks, or its info string.
+func (e *Editor) fenceRun(i, x int) (from, to int, ok bool) {
+	p, body := e.doc.parsed[i], e.doc.lines[i].body()
+	if p.kind != Fence || x < p.indent {
+		return 0, 0, false
+	}
+	ticks := p.indent + len(fence)
+	info := strings.TrimSpace(body[ticks:])
+	if x < ticks || info == "" {
+		return p.indent, ticks, true
+	}
+	from = ticks + strings.Index(body[ticks:], info)
+	return from, from + len(info), true
 }
 
 // WordStep returns where ⌥← or ⌥→ lands from off: the start of the

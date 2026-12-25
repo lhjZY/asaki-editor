@@ -49,7 +49,11 @@ type paragraph struct {
 	// The first visual line is drawn x0 in from the column and the lines
 	// after it x1, so list text hangs past its marker and quotes indent.
 	x0, x1, firstBottom float32
-	prefix              int // visible UTF-16 units of the list or quote prefix
+	// A code line does not wrap: wide is its length, and pan how far its
+	// block is scrolled across, nil for other lines (across.go).
+	wide   float32
+	pan    *pan
+	prefix int // visible UTF-16 units of the list or quote prefix
 	// room is the height the line takes in the column: its own, or more
 	// while the room a shorter wrap left closes.
 	room motion.Spring
@@ -86,9 +90,9 @@ func (row *paragraph) unit(r int) int {
 // dx is how far the visual line at y is drawn in from the column.
 func (row *paragraph) dx(y float32) float32 {
 	if y < row.firstBottom {
-		return row.x0
+		return row.x0 - row.across()
 	}
-	return row.x1
+	return row.x1 - row.across()
 }
 
 func (row *paragraph) caretAt(i int) ui.Rect {
@@ -214,6 +218,11 @@ func (row *paragraph) draw(p *ui.Painter, x, y float32, ink style.Color) {
 			}
 		}
 	}
+	if row.pan.most() > 0 {
+		panel := ui.Rect{X: x - codePad + 0.5, Y: y, W: row.pan.room + 2*codePad - 1, H: row.height}
+		p.Clip(panel, 0, func() { paint(-row.across()) })
+		return
+	}
 	if row.x0 == row.x1 {
 		paint(row.x0)
 		return
@@ -309,8 +318,10 @@ func (s *sheet) selectionRects(r ui.TextInputRange, top, bottom float32) []ui.Re
 		}
 		local := ui.TextInputRange{Start: max(0, r.Start-row.start), End: min(row.length, r.End-row.start)}
 		for _, box := range row.rects(local) {
-			box.Y += row.top
-			rects = append(rects, box)
+			if box, ok := row.shown(box); ok {
+				box.Y += row.top
+				rects = append(rects, box)
+			}
 		}
 		if r.End > row.start+row.length && i+1 < len(s.rows) {
 			// A selected line ending needs a visible target even on empty lines.
@@ -318,9 +329,11 @@ func (s *sheet) selectionRects(r ui.TextInputRange, top, bottom float32) []ui.Re
 				continue
 			}
 			box := row.caretAt(row.length)
-			box.Y += row.top
 			box.W = 5
-			rects = append(rects, box)
+			if box, ok := row.shown(box); ok {
+				box.Y += row.top
+				rects = append(rects, box)
+			}
 		}
 	}
 	return rects

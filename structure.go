@@ -23,6 +23,15 @@ func (e *Editor) Enter() bool {
 		}
 	}
 	p := e.doc.parsed[i]
+	if a == b && e.leavesCode(i) {
+		// As Incipit does: code keeps one empty line at its end, and Enter
+		// on a second goes on below the block, taking both.
+		closing := e.Line(i + 1)
+		from := e.doc.start(i - 1)
+		text := closing.Text + ending
+		pos := from + len(text)
+		return e.replace(from, closing.Start+len(closing.Text), text, "enter", Selection{pos, pos}, nil)
+	}
 	insert := ending
 	var tail string
 	if a == b && x >= p.prefix {
@@ -101,6 +110,21 @@ func (e *Editor) Enter() bool {
 	}
 	pos := a + len(insert)
 	return e.replace(a, b, insert+tail, "enter", Selection{pos, pos}, nil)
+}
+
+// leavesCode reports that row i is the second of the empty lines that end
+// a closed code block's code.
+func (e *Editor) leavesCode(i int) bool {
+	rows := e.doc.parsed
+	if i < 2 || i+1 >= len(rows) || rows[i+1].kind != Fence {
+		return false
+	}
+	for j := i - 2; j <= i; j++ {
+		if rows[j].kind != CodeBlock || j > i-2 && strings.TrimSpace(e.doc.lines[j].body()) != "" {
+			return false
+		}
+	}
+	return true
 }
 
 var closers = map[byte]byte{'{': '}', '(': ')', '[': ']'}

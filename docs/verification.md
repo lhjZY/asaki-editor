@@ -372,3 +372,13 @@ GOWORK=off go test -run 'LongNoteBudget|SplicedRows' -v .
 - [x] 前后跳转、绕回、只有一处时再跳；手动滚走后回到可见处；打字机模式；组字时标记随文字移动。
 - [x] 用测试器渲染浅色与深色，逐张查看正文、列表、行内代码、引用和代码块里的标记。
 - [ ] 真实窗口中的手感，以及 Windows。
+
+## 代码块的横向滚动与着色
+
+规则见 [D39](markdown-editing.md#代码块)。2026-12-25 在 macOS arm64 验证。内核用例在 [code_test.go](../code_test.go)，控件用例在 [across_test.go](../adapters/mygoeditor/across_test.go)。
+
+- [x] 末尾第二个空行回车离开代码块：CRLF、只有缩进的空行、文末、未闭合、代码中间、只有空行；一次撤销复原。
+- [x] 横向滚动：行首行尾、键入、↑↓ 保持位置、触控板与滚轮、围栏上、拖选过左右边缘、删短后复位、组字。
+- [x] 双击语言名和反引号；高亮的每个类别都有样式。
+- [x] 用测试器渲染浅色与深色，逐张查看 Go、JSON 和 diff。
+- [ ] 真实窗口中的手感，以及 Windows。

@@ -249,27 +249,36 @@ func interim(old *codeBlock, declared, body string, detect bool, texts []string)
 	return b
 }
 
-// syntaxInk is the theme's colour for a token category; none for plain.
-func syntaxInk(kind string, th *theme.Theme) style.Color {
+// syntaxLook is code set as a token of a category, as Incipit tells them
+// apart: by colour, and names of functions and comments by a slant, and
+// constants and headings by their weight too.
+func syntaxLook(k look, category string, th *theme.Theme) look {
 	s := th.Syntax
-	switch kind {
-	case "kwd", "section":
-		return color(s.Keyword)
-	case "type", "func":
-		return color(s.Function)
+	switch category {
+	case "kwd":
+		k.ink = color(s.Keyword)
+	case "section":
+		k.ink, k.weight = color(s.Keyword), 700
+	case "func":
+		k.ink, k.italic = color(s.Function), true
+	case "var", "prop":
+		k.ink = color(s.Function)
+	case "type", "num":
+		k.ink = color(s.Number)
+	case "const":
+		k.ink, k.weight = color(s.Number), 600
 	case "str", "ins":
-		return color(s.String)
+		k.ink = color(s.String)
 	case "cmnt":
-		return color(s.Comment)
-	case "num", "const", "esc":
-		return color(s.Number)
+		k.ink, k.italic = color(s.Comment), true
+	case "esc", "oper", "punct":
+		k.ink = color(s.Comment)
 	case "err", "del":
-		return color(s.Invalid)
+		k.ink = color(s.Invalid)
 	}
-	return style.Color{}
+	return k
 }
 
-// color converts a theme colour for painting.
 func color(c theme.Color) style.Color { return style.RGBA(c.R, c.G, c.B, c.Opacity()) }
 
 // languageHint is the detected language of the block a fence row opens,

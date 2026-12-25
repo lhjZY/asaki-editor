@@ -294,9 +294,10 @@ func (v *View) textAction(action action, extend bool) bool {
 func (v *View) moveVertically(down bool, extra float32, extend bool) {
 	e := v.Engine
 	v.shape(v.width)
-	caret := v.layout.caret(v.visual(v.Selection().Caret()))
+	at := v.visual(v.Selection().Caret())
+	caret := v.layout.caret(at)
 	if !v.vertical || v.goalHead != e.Selection().Head {
-		v.goalX = caret.X
+		v.goalX = caret.X + v.layout.rows[v.layout.rowAt(at)].across()
 		v.vertical = true
 	}
 	defer func() { v.goalHead = e.Selection().Head }()
@@ -312,7 +313,8 @@ func (v *View) moveVertically(down bool, extra float32, extend bool) {
 		e.Select(v.anchorFor(e.Len(), extend), e.Len())
 		return
 	}
-	at := e.ByteOffset(v.logical(v.layout.indexAt(ui.Point{X: v.goalX, Y: y})))
+	x := v.goalX - v.layout.rows[v.layout.rowUnder(y)].across()
+	at = e.ByteOffset(v.logical(v.layout.indexAt(ui.Point{X: x, Y: y})))
 	// Within a picture's row the only step is to its other side.
 	if l := e.LineHeader(e.RowAt(e.Selection().Head)); l.Kind == editor.ImageLine && at >= l.Start && at <= l.Start+len(l.Text) {
 		at = l.Start

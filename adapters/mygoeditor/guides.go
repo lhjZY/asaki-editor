@@ -183,6 +183,9 @@ func (v *View) paintGuides(p *ui.Painter, box ui.Rect, x, y float32) {
 			v.paintBracket(p, box, x, top, h, g.head.Value(), keys, width, shown)
 			continue
 		}
+		if off := g.x.Value(); off < -codePad || off > box.W-2*v.left+codePad {
+			continue // in code scrolled out of its panel
+		}
 		at := x + g.x.Value()
 		p.Fill(ui.Rect{X: at, Y: top, W: 1, H: h}, ink.Alpha(0.6*shown), 0)
 		left := at + capOff

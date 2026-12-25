@@ -82,6 +82,11 @@ func (v *View) scrollBy(ev ui.ScrollEvent) bool {
 	}
 	v.now = v.ctx.Now()
 	v.closeToolbar()
+	if v.wheelAcross(ev) {
+		v.syncOverlay()
+		v.repaint()
+		return true
+	}
 	v.stopGlide()
 	v.manualScroll = true
 	direct := ev.Precise || ev.Momentum || !v.effective.Scroll || v.mark.active
@@ -217,6 +222,7 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 			return false
 		}
 		v.dragging = false
+		v.across = e.Selection().Anchor != e.Selection().Head
 		v.toolbarOpen = !canceled && v.writing.toolbar && e.Selection().Anchor != e.Selection().Head && !v.imageSelected()
 		v.toolbarAt = v.offer()
 		v.changed()

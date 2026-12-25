@@ -70,6 +70,10 @@ func (r *Rect) Step(target [4]float32, now time.Time, omega float32, animate boo
 // speed, as the text under it moves.
 func (r *Rect) Shift(dy float32) { r.axes[1].Shift(dy) }
 
+// Slide moves the rectangle and where it goes across by dx, as Shift does
+// down.
+func (r *Rect) Slide(dx float32) { r.axes[0].Shift(dx) }
+
 // Moving 是还有一条边没到。
 func (r *Rect) Moving() bool {
 	for i := range r.axes {

@@ -83,7 +83,7 @@ type View struct {
 	dragOrigin             [2]int // the unit a word or line drag began on
 	dragPoint              ui.Point
 	edgeTick               time.Time
-	goalX                  float32 // x kept by consecutive ↑ and ↓
+	goalX                  float32 // x in the line's text kept by consecutive ↑ and ↓
 	goalHead               int     // the caret goalX belongs to
 	vertical               bool
 	dark                   bool
@@ -149,7 +149,13 @@ type View struct {
 	// is set while the page, its room changed under it by typewriter mode,
 	// glides back from outside its range.
 	placedTop float32
-	astray    bool
+	// pans are the code blocks' scrolls across, by their opening fences;
+	// panning is set while one glides, panned as one moved since the last
+	// paint, and across asks for the caret to show in its block once a drag
+	// ends (across.go).
+	pans                    map[uint64]*pan
+	panning, panned, across bool
+	astray                  bool
 	// glanced is set by a pointer gesture: as in Incipit, where the
 	// pointer reaches is in view, so the page neither reveals nor
 	// recentres the caret until the next edit or keyboard move.
@@ -495,6 +501,11 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 	if !v.glanced && changed || resized || v.follow || modeChanged {
 		v.manualScroll = false
 	}
+	if !v.dragging && (v.across || v.follow || !v.glanced && changed || resized || v.mark.active) {
+		v.across = false
+		v.revealAcross(v.visual(sel.Caret()), animate && !resized)
+	}
+	v.panning = v.stepPans(animate)
 	// While dragging, the pointer owns scrolling (see edgeScroll); following
 	// the caret would run away with a selection that tracks the pointer.
 	if !v.manualScroll && !v.dragging && (!v.glanced && (changed || v.moving && !v.scrolling) || v.follow || resized || modeChanged || v.mark.active) {
@@ -599,14 +610,14 @@ func (v *View) hit(p ui.Point) (int, bool) {
 		return 0, false
 	}
 	v.prepare(v.width, v.height)
-	return v.logical(v.layout.indexAt(ui.Point{X: p.X - v.left, Y: p.Y - v.top + v.scroll})), true
+	return v.logical(v.layout.indexAt(v.inColumn(p))), true
 }
 
 // under is where the character under the point starts. hit rounds to the
 // nearer side of a character, which over the last half of a word is
 // already the next word's.
 func (v *View) under(p ui.Point) int {
-	return v.logical(v.layout.indexUnder(ui.Point{X: p.X - v.left, Y: p.Y - v.top + v.scroll}))
+	return v.logical(v.layout.indexUnder(v.inColumn(p)))
 }
 
 func (v *View) paint(p *ui.Painter, box ui.Rect) {
@@ -635,7 +646,7 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		v.found, v.follow = found{steps, v.now}, true
 	}
 	selection, _ := v.prepare(box.W, box.H)
-	if v.scrolling || v.moving {
+	if v.scrolling || v.moving || v.panning {
 		p.AnimationFrame()
 	}
 	x, y := box.X+v.left, box.Y+v.top-v.scroll
@@ -661,7 +672,7 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 				i++
 			}
 			top, end := rowsOnPage[start], rowsOnPage[i]
-			r := ui.Rect{X: x - 12, Y: y + top.top - 4, W: box.W - 2*v.left + 24, H: end.top + end.height - top.top + 8}
+			r := ui.Rect{X: x - codePad, Y: y + top.top - 4, W: box.W - 2*v.left + 2*codePad, H: end.top + end.height - top.top + 8}
 			p.Fill(r, codeBG, 6)
 			p.Border(r, codeEdge, 0.5, 6)
 		}
@@ -700,7 +711,8 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		// rows would fade over text that is no longer there.
 		edited := v.version != v.paintedVersion
 		v.paintedVersion = v.version
-		rows := v.highlight.Step(targets, now, 32, v.effective.Selection && !v.dragging && !composing && !v.resettled && !(edited && len(targets) == 0))
+		rows := v.highlight.Step(targets, now, 32, v.effective.Selection && !v.dragging && !composing && !v.resettled && !v.panned && !(edited && len(targets) == 0))
+		v.panned = false
 		fill := th.Selection
 		if !v.focused {
 			fill = th.Unfocused
@@ -789,7 +801,10 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 				p.AnimationFrameRate(30)
 			}
 		}
-		p.Fill(ui.Rect{X: x + rect[0], Y: y + rect[1], W: rect[2], H: rect[3]}, accent.Alpha(alpha), 1)
+		at := v.layout.rows[v.layout.rowAt(v.visual(selection.Caret()))]
+		if bar, ok := at.shown(ui.Rect{X: rect[0], Y: rect[1], W: rect[2], H: rect[3]}); ok {
+			p.Fill(ui.Rect{X: x + bar.X, Y: y + bar.Y, W: bar.W, H: bar.H}, accent.Alpha(alpha), 1)
+		}
 	})
 	if v.stepOutline() {
 		p.AnimationFrame()

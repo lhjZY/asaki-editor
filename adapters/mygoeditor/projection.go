@@ -301,6 +301,7 @@ func (v *View) shape(width float32) {
 	}
 	v.pictures.stale = nil
 	v.layout.height = y
+	v.findPans(wrap)
 	if anchor != nil && anchor.top != anchorTop {
 		v.anchor(anchor.top - anchorTop)
 	}
@@ -581,16 +582,10 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		off = l.Prefix
 	}
 	row.prefix = row.length
-	if l.Kind == editor.CodeBlock && !(mark.active && mark.from >= l.Start && mark.from <= l.Start+len(l.Text)) {
-		// A wrapped code line continues at its own indent.
-		row.prefix = ui.UTF16Len(l.Text[:len(l.Text)-len(strings.TrimLeft(l.Text, " \t"))])
-	}
 	if row.code.block != nil {
 		for _, tok := range row.code.block.lines[row.code.index] {
 			add(l.Text[off:tok.From], base, false, false)
-			k := base
-			k.ink = syntaxInk(tok.Category, th)
-			add(l.Text[tok.From:tok.To], k, false, false)
+			add(l.Text[tok.From:tok.To], syntaxLook(base, tok.Category, th), false, false)
 			off = tok.To
 		}
 	}
@@ -651,6 +646,9 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 	}
 	for range 2 {
 		shape := ui.TextShape{Width: max(1, wrap-row.x1)}
+		if l.Kind == editor.CodeBlock {
+			shape.Width = 0 // its lines stay whole
+		}
 		if l.Kind == editor.Quote && row.prefix == 0 {
 			shape.Indent = quoteMark
 		}
@@ -659,9 +657,6 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		switch l.Kind {
 		case editor.Bullet, editor.Ordered, editor.Task:
 			x1, _, _ = row.text.Caret(row.rune(row.prefix))
-		case editor.CodeBlock:
-			x, _, _ := row.text.Caret(row.rune(row.prefix))
-			x1 = min(x, wrap/2)
 		case editor.Quote:
 			x1 = quoteIndent * scale
 			x0 = x1 - quoteMark
@@ -673,6 +668,10 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		}
 	}
 	row.height = row.text.Height
+	row.wide = 0
+	if l.Kind == editor.CodeBlock {
+		row.wide, _, _ = row.text.Caret(row.rune(row.length))
+	}
 	row.firstBottom = row.height
 	if lines := row.text.Lines; len(lines) > 0 {
 		row.firstBottom = lines[0].Y + lines[0].Height
