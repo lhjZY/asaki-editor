@@ -24,7 +24,7 @@ func outlineTester(t *testing.T, text string, w, h float32) (*testView, *ui.Test
 	v, tt := newTester(t, text, w, h)
 	v.Engine.Select(0, 0)
 	tt.Frame()
-	tt.Frame()
+	settle(tt)
 	return v, tt
 }
 

@@ -103,6 +103,7 @@ func TestScrollAndComposition(t *testing.T) {
 	tt.Frame()
 	v.Engine.Select(0, 0)
 	tt.Frame()
+	settle(tt)
 	wheel := func(dy float32) {
 		v.scrollBy(ui.ScrollEvent{DY: dy})
 		tt.Frame()
@@ -129,12 +130,15 @@ func TestScrollAndComposition(t *testing.T) {
 	tt.Frame()
 	sel := v.Selection()
 	r, _, ok := v.BoundsForRange(sel.Range)
-	if !ok || r.Y < 0 || r.Y+r.H > 320 || v.scrolling {
+	if !ok || r.Y < 0 || r.Y+r.H > 320 {
 		t.Fatal(r, v.scroll)
 	}
-	// The caret glides into the composition as Incipit's does, and rests.
-	tt.Advance(300 * time.Millisecond)
-	tt.Frame()
+	// The page and the caret glide to the composition as Incipit's do, and
+	// rest.
+	settle(tt)
+	if r, _, ok = v.BoundsForRange(sel.Range); !ok || r.Y < 0 || r.Y+r.H > 320 || v.scrolling {
+		t.Fatal(r, v.scroll)
+	}
 	if v.caret.Moving() {
 		t.Fatal("caret still gliding")
 	}

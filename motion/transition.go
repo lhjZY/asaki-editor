@@ -36,6 +36,9 @@ const (
 	CaretDuration   = 105 * time.Millisecond
 	// CaretFastDuration is Incipit's for its fast caret.
 	CaretFastDuration = 45 * time.Millisecond
+	// SelectionDuration is about how long a selection's edges take to where
+	// they go: Incipit's, close behind the caret at its head.
+	SelectionDuration = 120 * time.Millisecond
 	GuideDuration     = 200 * time.Millisecond
 	// OutlineDuration is how long the outline's ticks take to grow under
 	// the pointer, and its card to show and follow: Incipit's MotionQuick.

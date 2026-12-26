@@ -379,6 +379,15 @@ func (v *View) unmount() {
 	v.el, v.ctx = ui.Element{}, nil
 }
 
+// acted has the caret solid again for what the writer just did, whether or
+// not it changed anything, as in Incipit: a key at the end of the text
+// shows where the caret is. What the input sets moving starts now, not at
+// the last frame, which a pause may have left long ago.
+func (v *View) acted() {
+	v.now = v.ctx.Now()
+	v.activity = v.now
+}
+
 // repaint asks for the next frame.
 func (v *View) repaint() {
 	if v.el.Valid() {
@@ -450,6 +459,9 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 	caret := v.layout.caret(v.visual(sel.Caret()))
 	edited := v.lastVersion != v.version
 	changed := edited || v.lastMark != v.mark || sel != v.lastSelection
+	// The engine cannot tell the lines changed since another document was
+	// loaded.
+	_, _, _, same := v.Engine.LinesSince(v.lastVersion)
 	if changed {
 		v.lastSelection, v.lastVersion, v.lastMark = sel, v.version, v.mark
 		v.activity = v.now
@@ -480,7 +492,7 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 		v.astray = true
 	}
 	v.placedTop = v.top
-	animate := v.effective.Scroll && !v.mark.active
+	animate := v.effective.Scroll
 	// Turned off, as in Incipit, typewriter mode leaves the text where it
 	// is: a glide under way coasts to rest, and the page returns into its
 	// range where it is outside it.
@@ -531,10 +543,11 @@ func (v *View) prepare(width, height float32) (ui.TextInputSelection, ui.Rect) {
 		// an edit that shortens the text too, and hands its speed over from
 		// one key to the next. Moving a line at once while the caret glides
 		// in text coordinates would throw the caret against its travel on
-		// screen. An input method, a resize, motion turned off and a jump
-		// of more than a screen still land at once, but for typewriter mode
-		// turning on, which glides however far the caret is.
-		if !animate || resized || abs(target-v.scroll) > height && !modeChanged {
+		// screen. An input method's composition glides as typing does, its
+		// candidates following the caret's line, and so does a jump however
+		// far. A resize, motion turned off and another document loaded
+		// more than a screen away land at once.
+		if !animate || resized || !same && abs(target-v.scroll) > height {
 			v.glide.Cancel()
 			v.wheel.Step(target, v.now, 0, false)
 		} else if target != v.scroll || v.glide.Moving() {
@@ -600,7 +613,13 @@ func (v *View) bounds(r ui.TextInputRange) (ui.Rect, ui.TextInputRange, bool) {
 		}
 	}
 	rect.X += v.left
-	rect.Y += v.top - v.scroll
+	if land := rect.Y + v.top - v.glide.Target(); v.glide.Moving() && land >= 0 && land+rect.H <= v.height {
+		// On its way into view, the text waits at the edge it comes from:
+		// without a box macOS puts the candidates in a corner of the screen.
+		rect.Y = max(0, min(rect.Y+v.top-v.scroll, v.height-rect.H))
+	} else {
+		rect.Y += v.top - v.scroll
+	}
 	r.End = end
 	return rect, r, rect.Y+rect.H > 0 && rect.Y < v.height
 }
@@ -711,7 +730,7 @@ func (v *View) paint(p *ui.Painter, box ui.Rect) {
 		// rows would fade over text that is no longer there.
 		edited := v.version != v.paintedVersion
 		v.paintedVersion = v.version
-		rows := v.highlight.Step(targets, now, 32, v.effective.Selection && !v.dragging && !composing && !v.resettled && !v.panned && !(edited && len(targets) == 0))
+		rows := v.highlight.Step(targets, now, motion.Frequency(motion.SelectionDuration), v.effective.Selection && !v.dragging && !composing && !v.resettled && !v.panned && !(edited && len(targets) == 0))
 		v.panned = false
 		fill := th.Selection
 		if !v.focused {

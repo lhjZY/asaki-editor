@@ -10,6 +10,7 @@ import (
 // go through the bridge, then the view passes events on and paints.
 
 func (v *View) ReplaceText(r *ui.TextInputRange, text string) {
+	v.acted()
 	v.closeToolbar()
 	v.Client.ReplaceText(r, text)
 	v.follow = true
@@ -17,6 +18,7 @@ func (v *View) ReplaceText(r *ui.TextInputRange, text string) {
 }
 
 func (v *View) SetMarkedText(r *ui.TextInputRange, text string, selected ui.TextInputRange) {
+	v.acted()
 	v.closeToolbar()
 	v.Client.SetMarkedText(r, text, selected)
 	v.changed()
@@ -63,6 +65,7 @@ func (v *View) Command(name string, run bool) bool {
 	}
 	v.closeToolbar()
 	ok := v.command(name)
+	v.acted()
 	v.follow = true
 	v.changed()
 	return ok
@@ -176,6 +179,7 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 			}
 			v.dragHead = e.Selection().Head
 			v.dragging = true
+			v.acted()
 			v.dragUnit = v.clickUnit(ev.Clicks)
 			if shift {
 				v.dragUnit = 0
@@ -222,6 +226,7 @@ func (v *View) pointerEvent(ev ui.PointerEvent) bool {
 			return false
 		}
 		v.dragging = false
+		v.acted()
 		v.across = e.Selection().Anchor != e.Selection().Head
 		v.toolbarOpen = !canceled && v.writing.toolbar && e.Selection().Anchor != e.Selection().Head && !v.imageSelected()
 		v.toolbarAt = v.offer()
@@ -258,6 +263,7 @@ func (v *View) key(ev ui.KeyEvent) bool {
 	v.closeToolbar()
 	took := v.keyDown(ev)
 	if took {
+		v.acted()
 		v.follow = true
 	}
 	v.changed()

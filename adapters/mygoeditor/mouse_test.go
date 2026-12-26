@@ -143,6 +143,7 @@ func TestDragNearEdgeScrolls(t *testing.T) {
 	v, tt := newTester(t, strings.Join(lines, "\n"), 600, 400)
 	v.Engine.Select(0, 0)
 	tt.Frame()
+	settle(tt)
 	x, y := xy(at(t, v, 0))
 	tt.Press(ui.Point{X: x, Y: y}, 0)
 	tt.MoveTo(ui.Point{X: x, Y: 395})
