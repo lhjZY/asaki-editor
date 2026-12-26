@@ -110,14 +110,16 @@ func (v *View) shape(width float32) {
 		v.updateCode()
 		v.highlightCode, v.detectCode = v.writing.highlight, v.writing.detect
 	}
+	// A theme is only paint: the rows keep their layouts, which hold no
+	// colour, and take its inks. A fade draws a new theme every frame.
 	themeChanged := v.shapedTheme != v.th
 	v.shapedTheme = v.th
 	// A font, size or leading change reshapes every row at once, without
 	// the heading transition, so the column settles in a single frame.
 	typeChanged := v.typeset != v.typo
 	v.typeset = v.typo
-	rebuild := edited || codeChanged || themeChanged || typeChanged || mark != v.mark
-	splice := known && !codeChanged && !themeChanged && !typeChanged && mark == v.mark
+	rebuild := edited || codeChanged || typeChanged || mark != v.mark
+	splice := known && !codeChanged && !typeChanged && mark == v.mark
 	// A line written by hand turned into a picture as the caret left it.
 	drafted := v.draft != v.Engine.Draft()
 	v.draft = v.Engine.Draft()
@@ -126,7 +128,7 @@ func (v *View) shape(width float32) {
 	}
 	resize := v.width != width || typeChanged
 	restale := len(v.pictures.stale) > 0
-	if !rebuild && !resize && !restale && v.head == head && v.settings == fx && (!v.moving || v.lastFrame.Equal(v.now)) {
+	if !rebuild && !themeChanged && !resize && !restale && v.head == head && v.settings == fx && (!v.moving || v.lastFrame.Equal(v.now)) {
 		return
 	}
 	v.left = v.typo.margin(width, v.Embedded)
@@ -144,7 +146,7 @@ func (v *View) shape(width float32) {
 	// under the hand, and what is below it moves.
 	var anchor *paragraph
 	var anchorTop float32
-	if rows := v.layout.rows; (!rebuild || drafted && !edited || v.steady) && !resize && !v.resettled && len(rows) > 0 {
+	if rows := v.layout.rows; (!rebuild && !themeChanged || drafted && !edited || v.steady) && !resize && !v.resettled && len(rows) > 0 {
 		at := head
 		if edited {
 			at = v.head // the rows are still where the last layout had them
@@ -178,7 +180,7 @@ func (v *View) shape(width float32) {
 			return &paragraph{}
 		}
 		push := func(row *paragraph, l editor.Line, reshape, provisional bool) {
-			v.take(row, l, themeChanged || typeChanged, reshape)
+			v.take(row, l, typeChanged, reshape)
 			row.provisional = provisional
 			rows = append(rows, row)
 		}
@@ -264,10 +266,10 @@ func (v *View) shape(width float32) {
 				}
 			}
 		}
-		if restale && l.Kind == editor.ImageLine && v.pictures.stale[row.picture.Address] {
+		if restale && l.Kind == editor.ImageLine && v.pictures.stale[row.picture.Address] || themeChanged && row.partway {
 			row.text = nil
 		}
-		if row.text == nil || resize || row.moving || !slices.Equal(row.reveal, reveal) || row.active != active {
+		if row.text == nil || resize || themeChanged || row.moving || !slices.Equal(row.reveal, reveal) || row.active != active {
 			row.reveal, row.active = reveal, active
 			if l.Kind == editor.ImageLine {
 				v.shapeImage(row, wrap)
@@ -528,6 +530,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		}
 		emit(t[b:], k, hide, opening)
 	}
+	partway := false
 	marker := func(t string, key int, opening, visible bool) {
 		if row.markers == nil {
 			row.markers = map[int]*markerState{}
@@ -555,7 +558,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		if moving && l.Kind != editor.Quote {
 			if n := utf8.RuneCountInString(t); n > 0 {
 				k.letterSpacing = -(1 - alpha) * markerWidth(t, family, row.size, markerLook(base)) / float32(n)
-				reshape = true
+				reshape, partway = true, true
 			}
 		}
 		k.ink = color(th.Secondary).Alpha(alpha)
@@ -634,7 +637,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		}
 		row.units = append(row.units, u)
 	}
-	row.width = wrap
+	row.width, row.partway = wrap, partway
 	attrs := font(family, row.size, t.leading)
 	// List text hangs past its marker. A quote indents, its marker in the
 	// margin; while the marker hides, a first-line indent keeps its room,

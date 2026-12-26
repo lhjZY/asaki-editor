@@ -54,6 +54,9 @@ type paragraph struct {
 	wide   float32
 	pan    *pan
 	prefix int // visible UTF-16 units of the list or quote prefix
+	// partway: a marker was still opening or closing when the text was laid
+	// out, so the layout is a little narrower than one made now.
+	partway bool
 	// room is the height the line takes in the column: its own, or more
 	// while the room a shorter wrap left closes.
 	room motion.Spring

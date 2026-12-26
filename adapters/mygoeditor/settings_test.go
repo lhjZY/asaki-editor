@@ -41,7 +41,7 @@ func TestSettingsApplyWithoutTouchingTheText(t *testing.T) {
 	}
 }
 
-// A theme only repaints: rows reshape with its colours, the text and its
+// A theme only repaints: rows take its colours, the text and its
 // version stay.
 func TestHostTheme(t *testing.T) {
 	v, tt := newTester(t, "[链接](https://example.org)", 800, 300)
