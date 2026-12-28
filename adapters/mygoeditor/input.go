@@ -352,13 +352,10 @@ func (v *View) keyDown(ev ui.KeyEvent) bool {
 		if e.IndentCode(shift) || over() || e.Nest(shift) {
 			return true
 		}
-		// In a list Tab stays in the text even when the item cannot
-		// move, as the first item cannot go in.
-		switch e.LineHeader(e.RowAt(e.Selection().Head)).Kind {
-		case editor.Bullet, editor.Ordered, editor.Task:
-			return true
-		}
-		return false
+		// With nothing to do it stays in the text all the same, as in
+		// Incipit: the window would move the focus to a button, which the
+		// next Space or Return presses. Text only read lets it go on.
+		return ev.Mods&^ui.Shift == 0 && !e.ReadOnly
 	case ui.KeyEnter:
 		e.Enter()
 		return true

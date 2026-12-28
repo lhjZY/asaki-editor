@@ -75,11 +75,40 @@ func TestTabNestsListItems(t *testing.T) {
 	if !v.key(tab) || e.Text() != "- a\n- b" {
 		t.Fatal("Tab left the list")
 	}
-	// Outside lists and code, Tab is not the editor's.
-	e.Select(0, e.Len())
-	e.Replace("段落")
-	if v.key(tab) {
-		t.Fatal("Tab taken by a paragraph")
+}
+
+// Tab with nothing to do leaves the text as it is and the focus in it: on
+// a button, the next Space would press it. Text only read lets it go on.
+func TestTabStaysInTheText(t *testing.T) {
+	const text = "# 标题\n段落\n\n> 引用\n\n- 一项"
+	v := newPage(text)
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			ui.Button("前")
+			v.host()
+			ui.Button("后")
+		})
+	}, 600, 400)
+	e := v.Engine
+	for _, s := range []string{"标题", "段落", "引用", "一项"} {
+		for _, mods := range []ui.Modifiers{0, ui.Shift} {
+			at := strings.Index(text, s) + len(s)
+			e.Select(at, at)
+			v.Focus()
+			tt.Frame()
+			tt.Key(mods, ui.KeyTab)
+			if !v.focused || e.Text() != text || e.Selection().Head != at {
+				t.Errorf("%v+Tab at %s: focused %v, %q, caret %d of %d", mods, s, v.focused, e.Text(), e.Selection().Head, at)
+			}
+		}
+	}
+	if v.key(ui.KeyEvent{Key: ui.KeyTab, Mods: ui.Ctrl}) {
+		t.Error("⌃Tab is the window's")
+	}
+	e.ReadOnly = true
+	tt.Key(0, ui.KeyTab)
+	if v.focused {
+		t.Error("Tab stays in text that is only read")
 	}
 }
 
