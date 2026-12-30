@@ -332,7 +332,7 @@ func (v *View) outlineStrip() {
 			}, func(i int) int { return i }, func(i int) {
 				ui.ButtonBase().TabStop(false).FocusRing(false).Label(func() string {
 					if l := listed.Get(); i < len(l) {
-						return messages.Say("goTo", map[string]any{"title": l[i].Title})
+						return sayWith("goTo", map[string]any{"title": l[i].Title})
 					}
 					return ""
 				}).Style(

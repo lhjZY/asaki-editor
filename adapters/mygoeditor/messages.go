@@ -11,9 +11,8 @@ import (
 var messageFiles embed.FS
 
 // messages are what the view itself says, in the languages of messages/. It
-// speaks the one the app shows (mygo.App.Locale), Chinese in an app of none
-// of them; an app changes a message with the key "asakiEditor.<key>" of its
-// own catalogs.
+// speaks the one shown by an app with catalogs of its own, which change a
+// message with the key "asakiEditor.<key>".
 var messages = func() *i18n.Catalog {
 	files, err := fs.Sub(messageFiles, "messages")
 	if err != nil {
@@ -26,7 +25,16 @@ var messages = func() *i18n.Catalog {
 	return c
 }()
 
-func say(key string) string { return messages.Say(key, nil) }
+func say(key string) string { return sayWith(key, nil) }
+
+// sayWith is say for a message with args. An app without catalogs hears
+// Chinese: MyGo takes it to be in English, whatever it is written in.
+func sayWith(key string, args map[string]any) string {
+	if i18n.Languages() == nil {
+		return messages.Format(messages.Source(), key, args)
+	}
+	return messages.Say(key, args)
+}
 
 // says is the message of key as a binding: what shows it follows the
 // language in place, where a message said once would have the app's window

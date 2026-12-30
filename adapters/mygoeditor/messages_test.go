@@ -59,7 +59,7 @@ func TestMessagesAreInEveryLanguage(t *testing.T) {
 		}
 		code.Write(b)
 	}
-	for _, m := range regexp.MustCompile(`\b(?:says?|Say)\("(\w+)"`).FindAllStringSubmatch(code.String(), -1) {
+	for _, m := range regexp.MustCompile(`\b(?:says?|sayWith)\("(\w+)"`).FindAllStringSubmatch(code.String(), -1) {
 		if zh[m[1]] == "" {
 			t.Errorf("no message %q", m[1])
 		}
@@ -71,15 +71,21 @@ func TestMessagesAreInEveryLanguage(t *testing.T) {
 	}
 }
 
-// What the view shows by itself changes with the app's language, in place.
-func TestViewSpeaksTheAppsLanguage(t *testing.T) {
-	// Only an app with messages of its own changes its language.
+// registerApp makes the test an app with messages of its own: only
+// such an app changes its language.
+func registerApp(t *testing.T) {
+	t.Helper()
 	app, err := i18n.NewCatalog(fstest.MapFS{"zh-Hans.json": {Data: []byte("{}")}, "en.json": {Data: []byte("{}")}}, "en")
 	if err != nil {
 		t.Fatal(err)
 	}
 	i18n.Register(app)
-	defer i18n.Unregister(app)
+	t.Cleanup(func() { i18n.Unregister(app) })
+}
+
+// What the view shows by itself changes with the app's language, in place.
+func TestViewSpeaksTheAppsLanguage(t *testing.T) {
+	registerApp(t)
 	names := func(tt *ui.Tester) (out []string) {
 		for _, n := range tt.AccessAll() {
 			out = append(out, n.Name)
@@ -139,6 +145,7 @@ func TestViewSpeaksTheAppsLanguage(t *testing.T) {
 // The menu a right click opens, and the languages of code, are said as they
 // open.
 func TestMenusSpeakTheAppsLanguage(t *testing.T) {
+	registerApp(t)
 	v, tt := newTester(t, "some words", 800, 600)
 	defer tt.SetLocale("")
 	for _, c := range []struct {
@@ -159,5 +166,16 @@ func TestMenusSpeakTheAppsLanguage(t *testing.T) {
 		if got := languageLabel("plain"); got != want {
 			t.Errorf("plain is %q in %s", got, tag)
 		}
+	}
+}
+
+// An app without messages of its own hears Chinese, as it always has,
+// though MyGo takes it to be in English.
+func TestAppWithoutMessagesHearsChinese(t *testing.T) {
+	_, tt := newTester(t, "some words", 800, 600)
+	defer tt.SetLocale("")
+	tt.SetLocale("en")
+	if got := say("cancel"); got != "取消" {
+		t.Errorf("cancel is %q", got)
 	}
 }
