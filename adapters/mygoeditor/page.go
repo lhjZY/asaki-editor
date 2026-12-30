@@ -311,7 +311,7 @@ func (v *View) View() ui.Element {
 	}
 	root.Children(func() {
 		v.el = ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Cursor(style.CursorText)).
-			Role(ui.RoleTextField).Label("文稿").FocusRing(false).
+			Role(ui.RoleTextField).Label(says("text")).FocusRing(false).
 			TextInputClient(v).
 			OnKey(v.key).
 			OnPointer(v.pointer).

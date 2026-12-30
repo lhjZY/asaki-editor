@@ -60,9 +60,9 @@ func (v *View) editLink() bool {
 func (v *View) linkEditor() {
 	ui.Dialog(v.linkOpen, func(panel ui.Element) {
 		d := v.link
-		title := "添加链接"
+		title := says("addLink")
 		if d.existing {
-			title = "编辑链接"
+			title = says("editLink")
 		}
 		valid := func() bool { return editor.ValidLink(v.linkLabel.Get(), v.linkURL.Get()) }
 		submit := func() {
@@ -77,10 +77,10 @@ func (v *View) linkEditor() {
 		panel.Children(func() {
 			ui.Column().Style(s.Gap(10)).Children(func() {
 				ui.Text(title).Style(s.FontSize(16), s.FontWeight(600))
-				label := ui.TextInput(v.linkLabel).Placeholder("链接文字").OnSubmit(submit)
-				label.Label("链接文字").Style(s.Width(300))
-				address := ui.TextInput(v.linkURL).Placeholder("链接地址").OnSubmit(submit)
-				address.Label("链接地址").Style(s.Width(300))
+				label := ui.TextInput(v.linkLabel).Placeholder(says("linkText")).OnSubmit(submit)
+				label.Label(says("linkText")).Style(s.Width(300))
+				address := ui.TextInput(v.linkURL).Placeholder(says("linkAddress")).OnSubmit(submit)
+				address.Label(says("linkAddress")).Style(s.Width(300))
 				if d.empty && !d.existing {
 					label.AutoFocus()
 				} else {
@@ -92,7 +92,7 @@ func (v *View) linkEditor() {
 				})
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 					if d.existing {
-						ui.Button("移除链接").OnClick(func() {
+						ui.Button(says("removeLink")).OnClick(func() {
 							if v.holds(d.at) {
 								v.Engine.RemoveLink()
 							}
@@ -100,8 +100,8 @@ func (v *View) linkEditor() {
 						})
 					}
 					ui.Box().Style(s.Grow(1))
-					ui.Button("取消").OnClick(func() { v.linkOpen.Set(false) })
-					ui.Button("确定").Disabled(func() bool { return !valid() }).OnClick(submit)
+					ui.Button(says("cancel")).OnClick(func() { v.linkOpen.Set(false) })
+					ui.Button(says("ok")).Disabled(func() bool { return !valid() }).OnClick(submit)
 				})
 			})
 		})
@@ -221,10 +221,7 @@ func (v *View) currentOverlay() overlay {
 		}
 		o.fence, o.fenceID = index, row.line.ID
 		o.codeRight, o.codeTop = v.left-6, top
-		o.language = "语言"
-		if row.line.Language != "" {
-			o.language = languageLabel(row.line.Language)
-		}
+		o.language = row.line.Language
 		o.copied = v.copied == row.line.ID && v.now.Sub(v.copiedAt) < copiedFor
 		return o
 	}
@@ -286,8 +283,8 @@ func (v *View) toolbar(th theme.Theme) {
 	o := v.overlay
 	ov := th.Overlay
 	ink := color(ov.Text)
-	button := func(label string, enabled func(overlay) bool, run func()) {
-		b := ui.ButtonBase().Label(label).
+	button := func(name string, enabled func(overlay) bool, run func()) {
+		b := ui.ButtonBase().Label(says(name)).
 			Disabled(func() bool { return !enabled(o.Get()) }).
 			Style(s.Grow(1), s.Width(0), s.Height(30), s.Radius(5), s.Align(s.Center), s.Justify(s.Center),
 				s.Hover(s.Background(color(ov.Hover)))).
@@ -303,11 +300,11 @@ func (v *View) toolbar(th theme.Theme) {
 				v.changed()
 			})
 		b.Children(func() {
-			t := ui.Text(label).Style(s.FontSize(13), s.TextColor(ink), s.SingleLine(true))
-			switch label {
-			case "粗体":
+			t := ui.Text(says(name)).Style(s.FontSize(13), s.TextColor(ink), s.SingleLine(true))
+			switch name {
+			case "bold":
 				t.Style(s.FontWeight(700))
-			case "斜体":
+			case "italic":
 				t.Style(s.Italic(true))
 			}
 		})
@@ -327,28 +324,28 @@ func (v *View) toolbar(th theme.Theme) {
 				kind editor.Kind
 				can  func(overlay) bool
 			}{
-				{"粗体", editor.Strong, func(o overlay) bool { return o.strong }},
-				{"斜体", editor.Emphasis, func(o overlay) bool { return o.emphasis }},
-				{"代码", editor.InlineCode, func(o overlay) bool { return o.code }},
+				{"bold", editor.Strong, func(o overlay) bool { return o.strong }},
+				{"italic", editor.Emphasis, func(o overlay) bool { return o.emphasis }},
+				{"code", editor.InlineCode, func(o overlay) bool { return o.code }},
 			} {
 				button(f.name, f.can, func() {
 					e.Toggle(f.kind)
 					v.toolbarOpen = false
 				})
 			}
-			button("链接", func(o overlay) bool { return o.link }, func() { v.editLink() })
-			button("更多", always, func() { v.moreOpen = !v.moreOpen })
+			button("link", func(o overlay) bool { return o.link }, func() { v.editLink() })
+			button("more", always, func() { v.moreOpen = !v.moreOpen })
 		})
 		ui.Show(func() bool { return o.Get().more }, func() {
 			ui.Row().Style(s.Width(s.Fill)).Children(func() {
-				for _, c := range []struct{ name, command string }{{"复制", "copy"}, {"剪切", "cut"}} {
-					button(c.name, always, func() {
-						v.command(c.command)
+				for _, command := range []string{"copy", "cut"} {
+					button(command, always, func() {
+						v.command(command)
 						v.closeToolbar()
 					})
 				}
 				// Picked by name it is all the text, whatever ⌘A would take.
-				button("全选", always, func() {
+				button("selectAll", always, func() {
 					e.Select(0, e.Len())
 					v.closeToolbar()
 				})
@@ -385,11 +382,11 @@ func addressProblem(url string) string {
 	case url == "":
 		return ""
 	case strings.ContainsAny(url, " \t\r\n"):
-		return "地址不能包含空格"
+		return say("addressSpaces")
 	case editor.LinkKindOf(url) == editor.UnsafeLink:
-		return "不支持会运行脚本的地址"
+		return say("addressUnsafe")
 	case !editor.ValidLink("x", url):
-		return "地址中的括号需要成对"
+		return say("addressBrackets")
 	}
 	return ""
 }
@@ -400,10 +397,17 @@ var codeLanguages = []struct{ label, name string }{
 	{"Go", "go"}, {"Python", "python"}, {"JavaScript", "javascript"}, {"TypeScript", "typescript"},
 	{"Swift", "swift"}, {"Rust", "rust"}, {"C", "c"}, {"C++", "cpp"}, {"Java", "java"},
 	{"Kotlin", "kotlin"}, {"Shell", "bash"}, {"SQL", "sql"}, {"HTML", "html"}, {"CSS", "css"},
-	{"JSON", "json"}, {"YAML", "yaml"}, {"Markdown", "markdown"}, {"纯文本", "plain"},
+	{"JSON", "json"}, {"YAML", "yaml"}, {"Markdown", "markdown"}, {"", "plain"},
 }
 
+// languageLabel is the name of a fence's language, 语言 for none.
 func languageLabel(name string) string {
+	switch name {
+	case "":
+		return say("language")
+	case "plain":
+		return say("plainText")
+	}
 	for _, l := range codeLanguages {
 		if l.name == name {
 			return l.label
@@ -433,7 +437,7 @@ func (v *View) codeControls(th theme.Theme) {
 		v.onControls = in
 		v.syncOverlay()
 	}).Children(func() {
-		control(func() string { return o.Get().language }).Label("代码语言").Menu(func(m *ui.Menu) {
+		control(func() string { return languageLabel(o.Get().language) }).Label(says("codeLanguage")).Menu(func(m *ui.Menu) {
 			fence := o.Peek().fence
 			if fence < 0 || fence >= e.LineCount() {
 				return
@@ -451,18 +455,18 @@ func (v *View) codeControls(th theme.Theme) {
 					v.changed()
 				}
 			}
-			m.Item("自动识别").Checked(declared == "").Disabled(e.ReadOnly).OnClick(set(""))
+			m.Item(say("detectLanguage")).Checked(declared == "").Disabled(e.ReadOnly).OnClick(set(""))
 			m.Separator()
 			for _, l := range codeLanguages {
-				m.Item(l.label).Checked(declared == l.name).Disabled(e.ReadOnly).OnClick(set(l.name))
+				m.Item(languageLabel(l.name)).Checked(declared == l.name).Disabled(e.ReadOnly).OnClick(set(l.name))
 			}
 		})
 		control(func() string {
 			if o.Get().copied {
-				return "已复制"
+				return say("copied")
 			}
-			return "复制代码"
-		}).Label("复制代码").OnClick(func() {
+			return say("copyCode")
+		}).Label(says("copyCode")).OnClick(func() {
 			cur := o.Peek()
 			if cur.fence < 0 || e.Version() != v.version {
 				return

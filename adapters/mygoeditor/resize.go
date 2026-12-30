@@ -199,7 +199,7 @@ func (row *paragraph) paintGrip(v *View, p *ui.Painter, r ui.Rect, alone bool) {
 	if v.resizing == nil || v.resizing.id != row.line.ID {
 		return
 	}
-	text := "全宽"
+	text := say("fullWidth")
 	if share := r.W / row.width; share < 1 {
 		text = fmt.Sprintf("%d%%", min(99, int(math.Round(float64(share*100)))))
 	}

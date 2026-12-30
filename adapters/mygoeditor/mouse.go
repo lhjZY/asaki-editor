@@ -162,22 +162,22 @@ func (v *View) contextMenu(m *ui.Menu) {
 		}
 	}
 	selected := e.Selected() != ""
-	m.Item("剪切").Shortcut(ui.Cmd, ui.KeyX).Disabled(!selected || e.ReadOnly).OnClick(run(func() { v.command("cut") }))
-	m.Item("拷贝").Shortcut(ui.Cmd, ui.KeyC).Disabled(!selected).OnClick(run(func() { v.command("copy") }))
-	m.Item("粘贴").Shortcut(ui.Cmd, ui.KeyV).Disabled(e.ReadOnly).OnClick(run(func() { v.command("paste") }))
+	m.Item(say("cut")).Shortcut(ui.Cmd, ui.KeyX).Disabled(!selected || e.ReadOnly).OnClick(run(func() { v.command("cut") }))
+	m.Item(say("copyMenu")).Shortcut(ui.Cmd, ui.KeyC).Disabled(!selected).OnClick(run(func() { v.command("copy") }))
+	m.Item(say("paste")).Shortcut(ui.Cmd, ui.KeyV).Disabled(e.ReadOnly).OnClick(run(func() { v.command("paste") }))
 	m.Separator()
 	for _, f := range []struct {
-		label string
-		kind  editor.Kind
-		key   ui.Key
-	}{{"粗体", editor.Strong, ui.KeyB}, {"斜体", editor.Emphasis, ui.KeyI}, {"删除线", editor.Strike, 0}, {"行内代码", editor.InlineCode, ui.KeyE}} {
-		item := m.Item(f.label).Disabled(!e.CanToggle(f.kind)).OnClick(run(func() { e.Toggle(f.kind) }))
+		name string
+		kind editor.Kind
+		key  ui.Key
+	}{{"bold", editor.Strong, ui.KeyB}, {"italic", editor.Emphasis, ui.KeyI}, {"strikethrough", editor.Strike, 0}, {"inlineCode", editor.InlineCode, ui.KeyE}} {
+		item := m.Item(say(f.name)).Disabled(!e.CanToggle(f.kind)).OnClick(run(func() { e.Toggle(f.kind) }))
 		if f.key != 0 {
 			item.Shortcut(ui.Cmd, f.key)
 		}
 	}
 	_, linkable := e.LinkDraft()
-	m.Item("链接…").Shortcut(ui.Cmd, ui.KeyK).Disabled(!linkable).OnClick(run(func() { v.editLink() }))
+	m.Item(say("linkMenu")).Shortcut(ui.Cmd, ui.KeyK).Disabled(!linkable).OnClick(run(func() { v.editLink() }))
 	m.Separator()
-	m.Item("全选").Shortcut(ui.Cmd, ui.KeyA).OnClick(run(func() { v.Engine.Select(0, v.Engine.Len()) }))
+	m.Item(say("selectAll")).Shortcut(ui.Cmd, ui.KeyA).OnClick(run(func() { v.Engine.Select(0, v.Engine.Len()) }))
 }

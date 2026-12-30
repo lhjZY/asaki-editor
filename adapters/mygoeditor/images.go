@@ -379,7 +379,7 @@ func (row *paragraph) paintAlt(v *View, p *ui.Painter, r ui.Rect, pic *picture) 
 	}
 	text := row.picture.Alt
 	if text == "" && missing {
-		text = "图片缺失"
+		text = say("pictureMissing")
 	}
 	const size, inset = 13, 12
 	width := r.W - 2*inset

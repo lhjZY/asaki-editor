@@ -305,7 +305,7 @@ func (v *View) outlineStrip() {
 	o.placed, o.listed = ui.NewSignal(outlinePlace{}), ui.NewSignalFunc([]editor.Section(nil), sameList)
 	placed, listed := o.placed, o.listed
 	ui.Show(func() bool { return placed.Get().on }, func() {
-		ui.Box().KeepFocus().Role(ui.RoleGroup).Label("目录").Style(
+		ui.Box().KeepFocus().Role(ui.RoleGroup).Label(says("outline")).Style(
 			s.Position(s.Absolute), s.ZIndex(2), s.Left(0), s.Overflow(s.Clip),
 			s.Top(func() float32 { return placed.Get().top }), s.Width(func() float32 { return placed.Get().width }),
 			s.Height(func() float32 { return placed.Get().height }),
@@ -332,7 +332,7 @@ func (v *View) outlineStrip() {
 			}, func(i int) int { return i }, func(i int) {
 				ui.ButtonBase().TabStop(false).FocusRing(false).Label(func() string {
 					if l := listed.Get(); i < len(l) {
-						return "前往 " + l[i].Title
+						return messages.Say("goTo", map[string]any{"title": l[i].Title})
 					}
 					return ""
 				}).Style(
