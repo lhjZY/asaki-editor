@@ -49,6 +49,11 @@ type paragraph struct {
 	// The first visual line is drawn x0 in from the column and the lines
 	// after it x1, so list text hangs past its marker and quotes indent.
 	x0, x1, firstBottom float32
+	// in is how far the line's text after its spaces stands from the
+	// column, its list marker included, where lists are set in by level;
+	// 0 leaves the spaces to set it in (steps.go).
+	in    float32
+	level int // the item's level in its list, from 1; 0 for other lines
 	// A code line does not wrap: wide is its length, and pan how far its
 	// block is scrolled across, nil for other lines (across.go).
 	wide   float32

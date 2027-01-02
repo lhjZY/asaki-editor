@@ -209,6 +209,8 @@ func (p *playground) switches() {
 		{"视觉反馈", func(c *settings.Settings) *bool { return &c.Writing.Feedback }, nil},
 		{"按键提示", func(c *settings.Settings) *bool { return &c.Writing.Guides }, nil},
 		{"目录", func(c *settings.Settings) *bool { return &c.Writing.Outline }, nil},
+		{"标题井号常显", func(c *settings.Settings) *bool { return &c.Typography.HeadingMarks }, nil},
+		{"列表按层缩进", func(c *settings.Settings) *bool { return &c.Typography.ListSteps }, nil},
 	} {
 		p.switchRow(t, false)
 	}

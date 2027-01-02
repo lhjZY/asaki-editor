@@ -20,6 +20,9 @@ type typography struct {
 	cjk, latin, code string
 	size, leading    float32
 	column           int
+	// Whether headings always show their marks, and lists are set in by
+	// level (D40).
+	headingMarks, listSteps bool
 }
 
 // headingSize keeps D17's ratios: with 17px prose, H1–H3 are 28, 24 and

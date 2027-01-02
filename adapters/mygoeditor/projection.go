@@ -252,6 +252,7 @@ func (v *View) shape(width float32) {
 	settle := fx.Markers && !resize && !typeChanged
 	var y float32
 	var start, removed int
+	var steps listSteps
 	for i, row := range v.layout.rows {
 		l := row.line
 		col := head - l.Start
@@ -269,6 +270,15 @@ func (v *View) shape(width float32) {
 		if restale && l.Kind == editor.ImageLine && v.pictures.stale[row.picture.Address] || themeChanged && row.partway {
 			row.text = nil
 		}
+		if v.typo.listSteps {
+			in, level := steps.next(l, v.typo.size, wrap)
+			if in != row.in {
+				row.in, row.text = in, nil
+			}
+			row.level = level
+		} else {
+			row.in, row.level = 0, 0
+		}
 		if row.text == nil || resize || themeChanged || row.moving || !slices.Equal(row.reveal, reveal) || row.active != active {
 			row.reveal, row.active = reveal, active
 			if l.Kind == editor.ImageLine {
@@ -276,6 +286,9 @@ func (v *View) shape(width float32) {
 			} else {
 				row.shape(wrap, v.now, fx, mark, &v.th, v.typo, typeChanged)
 			}
+		}
+		if row.in > 0 {
+			steps.text(row.x1)
 		}
 		v.moving = v.moving || row.moving
 		if i > 0 {
@@ -544,7 +557,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		if visible {
 			target = 1
 		}
-		alpha, moving := tween.Step(target, now, motion.MarkerDuration, fx.Markers)
+		alpha, moving := tween.Step(target, now, motion.MarkerDuration, fx.Markers && !jump)
 		row.moving = row.moving || moving
 		hidden := !visible && !moving
 		if tween.hidden != hidden {
@@ -564,19 +577,29 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		k.ink = color(th.Secondary).Alpha(alpha)
 		add(t, k, hidden, opening)
 	}
-	off := 0
-	row.prefix = 0
+	off, lead, leadWidth := 0, 0, float32(0)
+	if row.in > 0 {
+		// The level sets the line in, so its spaces only keep room for a
+		// caret among them.
+		lead = indentOf(l.Text)
+		leadWidth = min(spaceWidth*t.size*float32(lead), firstStep*t.size, row.in)
+		for ; off < lead; off++ {
+			add(l.Text[off:off+1], look{objectWidth: leadWidth / float32(lead), objectHeight: 1}, false, false)
+		}
+	}
+	first := len(spans) // the prefix's first span
+	row.prefix = row.length
 	switch l.Kind {
 	case editor.Task:
 		if !(mark.active && mark.from >= l.Start && mark.from < l.Start+l.Prefix) {
-			indent := len(l.Text) - len(strings.TrimLeft(l.Text, " \t"))
-			add(l.Text[:indent], base, false, false)
+			indent := indentOf(l.Text)
+			add(l.Text[off:indent], base, false, false)
 			add(l.Text[indent:indent+1], look{objectWidth: 24 * scale, objectHeight: 13 * scale, objectDescent: 3 * scale}, false, false)
 			add(l.Text[indent+1:l.Prefix], base, true, true)
 			off = l.Prefix
 		}
 	case editor.Bullet, editor.Ordered:
-		add(l.Text[:l.Prefix], base, false, false)
+		add(l.Text[off:l.Prefix], base, false, false)
 		off = l.Prefix
 	case editor.Quote:
 		// The prefix shows while the caret is on the line, in the margin
@@ -585,6 +608,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		off = l.Prefix
 	}
 	row.prefix = row.length
+	last := len(spans)
 	if row.code.block != nil {
 		for _, tok := range row.code.block.lines[row.code.index] {
 			add(l.Text[off:tok.From], base, false, false)
@@ -593,7 +617,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		}
 	}
 	if l.Kind == editor.Heading {
-		marker(l.Text[:l.Prefix], 0, true, row.active)
+		marker(l.Text[:l.Prefix], 0, true, row.active || t.headingMarks)
 		off = l.Prefix
 	}
 	// Spans come parents first; a span's children lie within its text.
@@ -647,6 +671,10 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 	if l.Kind == editor.Quote {
 		quoteMark = ui.ShapeRichText([]ui.Span{{Text: l.Text[:l.Prefix]}}, attrs, 0).Width
 	}
+	var hang float32 // the prefix's own width, where the level sets it in
+	if row.in > 0 && last > first {
+		hang = ui.ShapeRichText(spans[first:last], attrs, 0).Width
+	}
 	for range 2 {
 		shape := ui.TextShape{Width: max(1, wrap-row.x1)}
 		if l.Kind == editor.CodeBlock {
@@ -663,6 +691,9 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		case editor.Quote:
 			x1 = quoteIndent * scale
 			x0 = x1 - quoteMark
+		}
+		if row.in > 0 {
+			x0, x1 = row.in-leadWidth, row.in+hang
 		}
 		same := x1 == row.x1
 		row.x0, row.x1 = x0, x1
@@ -684,7 +715,7 @@ func (row *paragraph) shape(wrap float32, now time.Time, fx motion.Settings, mar
 		// The box is the object's run: drawn 16 wide on the baseline, its
 		// descent below.
 		for _, r := range row.runs {
-			if r.end-r.start == 1 && []rune(text.String())[r.start] == '￼' {
+			if r.start >= lead && r.end-r.start == 1 && []rune(text.String())[r.start] == '￼' {
 				x, y, h := row.text.Caret(r.start)
 				baseline := y + h
 				if line, ok := row.lineAt(y + h/2); ok {

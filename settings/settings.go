@@ -29,7 +29,7 @@ type Settings struct {
 	Find       Find       `json:"find"`
 }
 
-// Typography is D23 and D24. An empty font is the system's own.
+// Typography is D23, D24 and D40. An empty font is the system's own.
 type Typography struct {
 	CJKFont    string  `json:"cjkFont,omitempty"`
 	LatinFont  string  `json:"latinFont,omitempty"`
@@ -37,6 +37,12 @@ type Typography struct {
 	Size       float32 `json:"size"`       // prose, in points; headings follow (D17)
 	LineHeight float32 `json:"lineHeight"` // a multiple of the size
 	Width      Width   `json:"width"`
+	// HeadingMarks keeps a heading's number signs in view, not only while
+	// the caret is on it, so its text stands in from the prose and stays.
+	HeadingMarks bool `json:"headingMarks"`
+	// ListSteps sets a list in from the prose, and each level from the one
+	// above, by set steps rather than by the spaces written before it.
+	ListSteps bool `json:"listSteps"`
 }
 
 // Width is the writing width of D24.

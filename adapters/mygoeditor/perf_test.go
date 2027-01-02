@@ -194,10 +194,16 @@ func TestLongNoteBudget(t *testing.T) {
 // fences, lists, headings and quotes.
 func TestSplicedRowsMatchFresh(t *testing.T) {
 	r := rand.New(rand.NewPCG(3, 4))
-	pieces := []string{"a", "字", "\n", "```\n", "1. ", "- [ ] ", "# ", "**", "😀", "> ", "`c`", "[x](https://e.org)"}
-	start := "# 标题\n正文 **粗** 字\n```go\nx := 1\n```\n1. a\n2. b\n> 引\n- [ ] 待办\n"
+	pieces := []string{"a", "字", "\n", "```\n", "1. ", "- [ ] ", "# ", "**", "😀", "> ", "`c`", "[x](https://e.org)", "  ", "\t"}
+	start := "# 标题\n正文 **粗** 字\n```go\nx := 1\n```\n1. a\n2. b\n> 引\n- [ ] 待办\n  - c\n    接着\n\t- d\n"
 	for round := range 30 {
-		v := newPage(strings.Repeat(start, 3))
+		page := func(s string) *testView {
+			v := newPage(s)
+			// Every other round sets lists in by level.
+			v.typo.headingMarks, v.typo.listSteps = round%2 == 1, round%2 == 1
+			return v
+		}
+		v := page(strings.Repeat(start, 3))
 		v.effective = motion.Settings{}
 		v.prepare(700, 500)
 		spliced := 0
@@ -223,7 +229,7 @@ func TestSplicedRowsMatchFresh(t *testing.T) {
 				spliced++
 			}
 			v.prepare(700, 500)
-			fresh := newPage(e.Text())
+			fresh := page(e.Text())
 			fresh.Engine.Select(e.Selection().Anchor, e.Selection().Head)
 			fresh.effective = motion.Settings{}
 			fresh.prepare(700, 500)
@@ -251,7 +257,7 @@ func sameRows(t *testing.T, round int, v, fresh *testView) {
 			}
 			return row.code.block.lines[row.code.index]
 		}
-		if fmt.Sprint(lx) != fmt.Sprint(ly) || x.top != y.top || x.height != y.height || x.start != y.start || x.length != y.length ||
+		if fmt.Sprint(lx) != fmt.Sprint(ly) || x.top != y.top || x.x0 != y.x0 || x.x1 != y.x1 || x.height != y.height || x.start != y.start || x.length != y.length ||
 			fmt.Sprint(tokens(x)) != fmt.Sprint(tokens(y)) || fmt.Sprint(x.runs) != fmt.Sprint(y.runs) {
 			t.Fatalf("round %d row %d:\n%+v\n%+v\n%q", round, i, lx, ly, v.Engine.Text())
 		}

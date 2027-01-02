@@ -82,6 +82,13 @@ func (v *View) guidePlace(g editor.Guide) (place [4]float32) {
 		return v.rowsOf(g.Range)
 	}
 	r := v.layout.caretShape(v.visual(v.Engine.UTF16Offset(g.At)), v.typo.size)
+	if g.Command == editor.GuideOutdent {
+		if row := v.layout.rows[v.Engine.RowAt(g.At)]; row.level > 0 {
+			// The level the item would move out to, where its marker
+			// would stand.
+			r.X = stepIn(max(1, row.level-1), v.typo.size, row.width)
+		}
+	}
 	return [4]float32{r.X, r.Y, r.H, 0}
 }
 
